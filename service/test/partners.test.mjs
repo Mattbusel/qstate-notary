@@ -78,3 +78,15 @@ test("deposit: input checks", () => {
   assert.throws(() => parseDeposit({ ...base, chain: "bitcoin", sell_token: "BTC", dest_chain: "base", buy_token: "native", refund_to: W }), /refund_to must be a Bitcoin address/);
   assert.throws(() => parseDeposit({ ...base, buy_token: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913", sell_amount: undefined }), /sell_amount/);
 });
+
+test("deposit: USDT on Tron to USDT on Arbitrum", () => {
+  const d = parseDeposit({ chain: "tron", sell_token: "TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t", dest_chain: "arbitrum", buy_token: "0xFd086bC7CD5C481DCC9C85ebE478A1C0b69FCbb9", recipient: W, refund_to: "TMU5sNt14d6B6nX3wuJs9rCKHLcKbHU9No", sell_amount: "100000000", partner: "shkeeper" });
+  const b = relayDepositBody(d);
+  assert.equal(b.originChainId, 728126428);
+  assert.equal(b.originCurrency, "TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t");
+  assert.equal(relayDepositBody(parseDeposit({ chain: "trx", sell_token: "TRX", dest_chain: "arbitrum", buy_token: "0xFd086bC7CD5C481DCC9C85ebE478A1C0b69FCbb9", recipient: W, refund_to: "TMU5sNt14d6B6nX3wuJs9rCKHLcKbHU9No", sell_amount: "1" })).originCurrency, "T9yD14Nj9j7xAB4dbGeiX9h8unkKHxuWwb");
+  // SHKeeper has no wallet registered yet, so its share is owed from the ledger, not split by Relay.
+  assert.deepEqual(b.appFees, [{ recipient: RECIPIENT.ops, fee: String(FEE_BPS) }]);
+  assert.equal(d.split.paid, "ledger");
+  assert.throws(() => parseDeposit({ chain: "tron", sell_token: "TRX", dest_chain: "arbitrum", buy_token: "native", recipient: W, refund_to: W, sell_amount: "1" }), /Tron address/);
+});

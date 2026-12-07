@@ -72,6 +72,9 @@ export const CHAINS = {
     wrapped: "0xe5D7C2a44FfDDf6b295A15c148167daaAf5Cf34f",
     majors: ["0x176211869ca2b568f2a7d4ee941e073a821ee1ff", "0xe5d7c2a44ffddf6b295a15c148167daaaf5cf34f"] },
   bitcoin: { kind: "bitcoin", label: "Bitcoin", llama: "coingecko", relay: 8253038, cross_chain_only: true, explorer: "https://mempool.space/tx/", majors: ["btc"] },
+  // Tron: deposit addresses only (POST /api/swap/deposit through Relay); no swap source quotes Tron transactions here.
+  tron: { kind: "tron", label: "Tron", llama: "tron", relay: 728126428, deposit_only: true, explorer: "https://tronscan.org/#/transaction/",
+    majors: ["TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t", "TEkxiTehnzSmSe2XqrBj4w32RUN966rdz8"] },
   solana: { kind: "solana", label: "Solana", llama: "solana", relay: 792703809, lifi: 1151111081099710,
     rpc: rpc("solana", "https://api.mainnet-beta.solana.com", "https://solana-rpc.publicnode.com"), explorer: "https://solscan.io/tx/",
     majors: ["EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v", "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB", WSOL] },
@@ -84,7 +87,7 @@ export function chainOf(name) {
   const s = String(name).trim().toLowerCase();
   if (CHAINS[s]) return s;
   if (/^\d+$/.test(s) && CHAIN_IDS[Number(s)]) return CHAIN_IDS[Number(s)];
-  const alias = { eth: "ethereum", mainnet: "ethereum", arb: "arbitrum", "arbitrum-one": "arbitrum", op: "optimism", matic: "polygon", bnb: "bsc", avax: "avalanche", sol: "solana" };
+  const alias = { eth: "ethereum", mainnet: "ethereum", arb: "arbitrum", "arbitrum-one": "arbitrum", op: "optimism", matic: "polygon", bnb: "bsc", avax: "avalanche", sol: "solana", trx: "tron", btc: "bitcoin" };
   return alias[s] ?? null;
 }
 

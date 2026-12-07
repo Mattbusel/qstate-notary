@@ -2,6 +2,7 @@
 // The payer (or a payment processor's payout job) sends funds to an address; Relay converts them and delivers to the
 // recipient, on the same chain or another one, including Bitcoin and Solana. Nothing here holds funds: the deposit
 // address belongs to Relay's protocol, refunds go to refund_to, and the fee is split through Relay's appFees.
+// Origins and destinations: the EVM chains, Solana, Bitcoin and Tron.
 import { CHAINS, FEE_BPS, NATIVE, WSOL, chainOf } from "./config.js";
 import { SwapError, normAddr, normAmount, normToken } from "./util.js";
 import { relayAppFees, resolvePartner, splitFor } from "./partners.js";
@@ -9,12 +10,14 @@ import { relayAppFees, resolvePartner, splitFor } from "./partners.js";
 export const RELAY_BTC = "bc1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqmql8k8";
 const RELAY_SOL = "11111111111111111111111111111111";
 const RELAY_EVM_NATIVE = "0x0000000000000000000000000000000000000000";
+const RELAY_TRX = "T9yD14Nj9j7xAB4dbGeiX9h8unkKHxuWwb";
 
 /** Relay's currency id for a normalised token. */
 export function relayCurrency(chain, token) {
   const k = CHAINS[chain].kind;
   if (k === "evm") return token === NATIVE.toLowerCase() ? RELAY_EVM_NATIVE : token;
   if (k === "solana") return token === WSOL ? RELAY_SOL : token;
+  if (k === "tron") return token === "trx" ? RELAY_TRX : token;
   return RELAY_BTC;
 }
 

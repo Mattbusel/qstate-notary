@@ -21,6 +21,7 @@ export function parseSwap(input) {
   let dest_chain = input.dest_chain != null && input.dest_chain !== "" ? chainOf(input.dest_chain) : null;
   if (input.dest_chain && !dest_chain) throw new SwapError(`dest_chain must be one of: ${Object.keys(CHAINS).join(", ")}`);
   if (dest_chain === chain) dest_chain = null;
+  if (CHAINS[chain].deposit_only || (dest_chain && CHAINS[dest_chain].deposit_only)) throw new SwapError(`${CHAINS[CHAINS[chain].deposit_only ? chain : dest_chain].label} is supported through deposit addresses: POST /api/swap/deposit`, 422);
   if (CHAINS[chain].cross_chain_only && !dest_chain) throw new SwapError("Bitcoin swaps are cross-chain only: set dest_chain");
   const bc = dest_chain ?? chain;
   const sell_token = normToken(chain, input.sell_token, "sell_token");
