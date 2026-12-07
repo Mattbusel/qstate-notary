@@ -47,13 +47,13 @@ export function candidates(s) {
   let best;
   if (same && kind === "evm") best = ["0x", "kyberswap"]; // Velora is explicit-only: its Base quotes ran ~0.4% above execution and 1 of 3 fork runs reverted
   else if (same && kind === "solana") best = ["jupiter"];
-  else if (touchesBtc) best = ["near-intents", "thorchain"];
-  else best = ["relay", "lifi", "debridge", "near-intents"];
+  else if (touchesBtc) best = ["thorchain"];
+  else best = ["relay", "lifi", "debridge"];
   if (s.source === "best") return best.filter(avail);
   if (!ADAPTERS[s.source]) throw new SwapError(`source must be "best" or one of: ${Object.keys(ADAPTERS).join(", ")}`);
   if (!SOURCES[s.source].chains.includes(s.chain) || (s.dest_chain && !SOURCES[s.source].chains.includes(s.dest_chain))) throw new SwapError(`${s.source} does not cover this route`, 422);
   if (same && ["debridge"].includes(s.source)) throw new SwapError(`${s.source} is used for cross-chain routes here`, 422);
-  if (!same && ["0x", "kyberswap", "velora", "cow", "jupiter"].includes(s.source)) throw new SwapError(`${s.source} is same-chain only: drop dest_chain or use relay, lifi, debridge, near-intents or thorchain`, 422);
+  if (!same && ["0x", "kyberswap", "velora", "cow", "jupiter"].includes(s.source)) throw new SwapError(`${s.source} is same-chain only: drop dest_chain or use relay, lifi, debridge or thorchain`, 422);
   if (SOURCES[s.source].needs && !process.env[SOURCES[s.source].needs]?.trim()) throw new SwapError(`${s.source} is not configured on this deployment yet`, 501);
   return [s.source];
 }

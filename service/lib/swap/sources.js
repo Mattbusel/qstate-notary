@@ -377,4 +377,6 @@ export async function thorchain(ctx) {
   };
 }
 
-export const ADAPTERS = { "0x": zerox, kyberswap, velora, cow, jupiter, relay, lifi, debridge, "near-intents": nearIntents, thorchain };
+// NEAR Intents 1Click is switched off (Dec 7 2026): its terms (4.1(a)) forbid exposing the API to third parties as a
+// service, proxy, wrapper or gateway, which is what qstate swap does. nearIntents() stays for reference only.
+export const ADAPTERS = { "0x": zerox, kyberswap, velora, cow, jupiter, relay, lifi, debridge, thorchain };

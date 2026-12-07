@@ -58,7 +58,7 @@
 <tr><td>Velora (ParaSwap)</td><td>EVM same-chain</td><td>Credited in Velora's FeeClaimer (85% to us, 15% to Velora).</td></tr>
 <tr><td>CoW Protocol</td><td>EVM intent orders</td><td><code>appData.partnerFee</code>; CoW pays weekly (keeps 25%).</td></tr>
 <tr><td>Jupiter (/build)</td><td>Solana</td><td><code>platformFeeBps</code> into a Tensorust token account; Jupiter takes no fee on /build.</td></tr>
-<tr><td>Relay, LI.FI, deBridge, NEAR Intents, THORChain</td><td>Cross-chain (incl. BTC)</td><td>Each one's app / integrator / affiliate fee parameter. LI.FI adds its own 0.25%; NEAR Intents 1Click adds 0.25% for integrators without a partner key; deBridge adds a fixed protocol fee in the native coin. All are inside the quoted output.</td></tr>
+<tr><td>Relay, LI.FI, deBridge, THORChain</td><td>Cross-chain (incl. BTC)</td><td>Each one's app / integrator / affiliate fee parameter. LI.FI adds its own 0.25%; deBridge adds a fixed protocol fee in the native coin. All are inside the quoted output.</td></tr>
 </table>
 <p>Shareable KyberSwap link carrying the same fee: <a href="https://kyberswap.com/partner-swap?chainId=8453&amp;inputCurrency=ETH&amp;outputCurrency=0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913&amp;clientId=tensorust-qstate&amp;feeReceiver=0x5f2dAbA9EA8B95d86195412A24F3Ab0168791696&amp;feeAmount=85&amp;isInBps=1&amp;chargeFeeBy=currency_in">swap ETH to USDC on Base</a>.</p>
 <h3 id="swap-sanctions">Sanctions screening</h3>
@@ -74,7 +74,7 @@ POST /api/swap/quote {"chain": "base", "sell_token": "native", "buy_token": "0x8
   -> repeat with approval {expires, nonce} + approvals [{fingerprint, signature}] x2: 200 with the transaction</pre>
 <h3 id="swap-terms">Terms for swap users</h3>
 <ul>
-<li>Swaps are executed by third-party protocols (0x, KyberSwap, Velora, CoW Protocol, Jupiter, Relay, LI.FI, deBridge, NEAR Intents (Intents Technology), THORChain, Zora). They are irreversible and subject to network fees, slippage, bridging and cross-chain transfer risk and other on-chain risks. You assume all risks of wallet security, blockchain technology and digital-asset transactions.</li>
+<li>Swaps are executed by third-party protocols (0x, KyberSwap, Velora, CoW Protocol, Jupiter, Relay, LI.FI, deBridge, THORChain, Zora). They are irreversible and subject to network fees, slippage, bridging and cross-chain transfer risk and other on-chain risks. You assume all risks of wallet security, blockchain technology and digital-asset transactions.</li>
 <li>Neither Tensorust nor any of those providers guarantees pricing, execution or uptime. Quotes are estimates until your transaction settles.</li>
 <li>You release those providers, their affiliates and their officers, directors, employees, contractors and agents from all liability arising from your use of this service; they give no warranties (express, implied or statutory); you have no direct contractual relationship with, or rights against, them; and Tensorust makes no representation, warranty or commitment on their behalf.</li>
 <li>You may not use this service if you are a sanctioned person, or are located, organised, incorporated or ordinarily resident in a comprehensively sanctioned jurisdiction, or act for the benefit of one. Transactions must come from your own unmasked wallet address, not a mixer, tumbler or intermediary wallet.</li>

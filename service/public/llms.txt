@@ -12,7 +12,7 @@ Also: qstate swap, non-custodial swap quotes and unsigned transactions for agent
 - MCP (Streamable HTTP): https://qstate.tensorust.com/api/mcp. Tools: notarize_hash ($0.01), notarize_batch ($0.10), verify_receipt, verify_signature, get_public_key, sha256_text (free). Paid tools use the x402 MCP transport (payment in params._meta["x402/payment"]).
 
 ## Swap endpoints
-- GET https://qstate.tensorust.com/api/swap: fee, sources (0x, KyberSwap, Velora, CoW, Jupiter, Relay, LI.FI, deBridge, NEAR Intents, THORChain), recipients, chains.
+- GET https://qstate.tensorust.com/api/swap: fee, sources (0x, KyberSwap, Velora, CoW, Jupiter, Relay, LI.FI, deBridge, THORChain), recipients, chains.
 - POST https://qstate.tensorust.com/api/swap/quote: {"chain","sell_token","buy_token","sell_amount","taker","dest_chain"?,"recipient"?,"slippage_bps"?,"source"?,"policy_id"?,"approval"?,"approvals"?} -> quote + unsigned transaction. ?dry=1 prices only. 403 with approval.message when a policy needs t-of-n approvals.
 - POST https://qstate.tensorust.com/api/swap/policy: {"policy": {"approvers":[qstate public keys],"threshold","limits":{"per_swap_usd","daily_usd"},"chains","tokens","takers"}, "signatures"?}. GET ?id=.
 - POST https://qstate.tensorust.com/api/swap/receipt: {"chain","quote_id"?,"tx_hash"|"signature"|"order_uid"} -> post-quantum notary receipt of the executed swap. Free.
