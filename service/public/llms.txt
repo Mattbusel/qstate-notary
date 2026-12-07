@@ -17,6 +17,7 @@ Also: qstate swap, non-custodial swap quotes and unsigned transactions for agent
 - POST https://qstate.tensorust.com/api/swap/policy: {"policy": {"approvers":[qstate public keys],"threshold","limits":{"per_swap_usd","daily_usd"},"chains","tokens","takers"}, "signatures"?}. GET ?id=.
 - POST https://qstate.tensorust.com/api/swap/receipt: {"chain","quote_id"?,"tx_hash"|"signature"|"order_uid"} -> post-quantum notary receipt of the executed swap. Free.
 - GET https://qstate.tensorust.com/api/swap/sanctions: OFAC SDN list version used for screening. Sanctioned takers/recipients/policy wallets/coin creators get HTTP 451 on every swap call (REST and MCP).
+- Base transactions (0x, KyberSwap, Velora, LI.FI, deBridge) end with Tensorust's Base Builder Code bc_lcib7n7a as an ERC-8021 calldata suffix (attribution only; the quote's attribution field shows it).
 - MCP tools: swap_quote, swap_policy_create, swap_policy_get, swap_cow_order, swap_receipt, swap_info.
 
 ## Docs

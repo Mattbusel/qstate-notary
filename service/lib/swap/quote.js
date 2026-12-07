@@ -9,6 +9,7 @@ import { SwapError, bps, canonicalJson, getJson, normAddr, normAmount, normToken
 import { notarize } from "../notary.mjs";
 import { screenAddresses } from "./sanctions.js";
 import { feeShare, resolvePartner, splitFor } from "./partners.js";
+import { BUILDER_CODE, attributionInfo, withBuilderCode } from "./attribution.js";
 import { key as notaryKey, BASE } from "../service.js";
 
 const ERC20 = [
@@ -162,6 +163,10 @@ export async function quoteSwap(input, { dry = false } = {}) {
     } else chosen = built.ok[0];
   }
 
+  // Base Builder Code (ERC-8021) on Base transactions, before the release hash is taken so receipts still match.
+  const attribution = attributionInfo(s.chain, chosen.source, chosen.tx);
+  if (attribution) chosen = { ...chosen, tx: withBuilderCode(s.chain, chosen.source, chosen.tx) };
+
   const split = splitFor(partner, chosen.source, chosen.fee.bps);
   const share = feeShare(split, partner, chosen.source);
   const isEvm = CHAINS[s.chain].kind === "evm";
@@ -198,6 +203,7 @@ export async function quoteSwap(input, { dry = false } = {}) {
     slippage_bps: s.slippage_bps,
     fee: share ? { ...chosen.fee, share } : chosen.fee,
     transaction: chosen.tx ?? null,
+    ...(attribution ? { attribution } : {}),
     ...(chosen.steps && chosen.steps.length > 1 ? { steps: chosen.steps } : {}),
     ...(chosen.order ? { order: chosen.order } : {}),
     ...(chosen.deposit ? { deposit: chosen.deposit } : {}),
@@ -248,6 +254,7 @@ export function serviceInfo() {
       status: `${BASE}/api/swap/sanctions`,
       logging: "A block logs only the address and the list version.",
     },
+    attribution: { base_builder_code: BUILDER_CODE, rule: "Base transactions from 0x, KyberSwap, Velora, LI.FI and deBridge carry Tensorust's Base Builder Code as an ERC-8021 calldata suffix (attribution only; contracts ignore it)." },
     terms: `${BASE}/#swap-terms`,
     custody: "Never holds funds or keys: every response is an unsigned transaction, an EIP-712 order or a deposit address for the caller's own wallet.",
     share_link_example: `https://kyberswap.com/partner-swap?chainId=8453&inputCurrency=ETH&outputCurrency=0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913&clientId=tensorust-qstate&feeReceiver=${"0x5f2dAbA9EA8B95d86195412A24F3Ab0168791696"}&feeAmount=${FEE_BPS}&isInBps=1&chargeFeeBy=currency_in`,
