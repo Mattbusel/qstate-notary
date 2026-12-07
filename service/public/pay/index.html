@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tensorust Pay: crypto checkout for stores</title>
+<link rel="icon" href="/favicon.ico">
+<style>
+  :root { --bg:#fff; --ink:#14171c; --mute:#5d6673; --line:#e3e6eb; --chip:#f3f5f8; --acc:#1f6feb; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#0e1116; --ink:#e6edf3; --mute:#8d96a0; --line:#2b313a; --chip:#161b22; --acc:#4493f8; } }
+  body { margin:0; font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--ink); }
+  main { max-width:760px; margin:0 auto; padding:32px 18px 64px; }
+  h1 { font-size:28px; margin:0 0 6px; } h2 { font-size:19px; margin:30px 0 8px; } a { color:var(--acc); }
+  code, pre { font:13px ui-monospace,Menlo,Consolas,monospace; background:var(--chip); border-radius:6px; }
+  code { padding:1px 5px; } pre { padding:12px; overflow:auto; }
+  table { border-collapse:collapse; width:100%; font-size:14px; } td, th { border-bottom:1px solid var(--line); padding:6px 4px; text-align:left; vertical-align:top; }
+  .mute { color:var(--mute); }
+</style>
+</head>
+<body>
+<main>
+<h1>Tensorust Pay</h1>
+<p>Crypto checkout for online stores. A buyer pays with the coin and network they hold (Bitcoin, Solana, Tron USDT, ETH or stablecoins on Ethereum, Base, Arbitrum, Optimism, Polygon, BNB Chain, Avalanche). The store receives an exact amount in the coin and network it chose, in its own wallet.</p>
+
+<h2>Pricing</h2>
+<p><b>0.85% per payment</b>, charged by Tensorust LLC. It is part of the amount the buyer sends, together with network and routing costs, so the store receives the full payout amount. The payment page shows the breakdown before the buyer pays. No sign-up, no monthly fee, no minimum.</p>
+
+<h2>How it works</h2>
+<ol>
+  <li>The store (a plugin or your own code) creates an invoice: price in USD or another currency, payout coin and network, payout wallet address, order id.</li>
+  <li>The buyer opens the payment page, picks a coin and network, and gets a single-use deposit address with the exact amount, a QR code and a countdown.</li>
+  <li><a href="https://relay.link" rel="noopener">Relay</a>'s protocol converts the deposit and delivers exactly the payout amount to the store's wallet. Wrong amounts are refunded to the buyer.</li>
+  <li>The invoice turns <code>paid</code>; the store gets a signed webhook and can also poll the status. Each filled payment gets a post-quantum signed receipt from the <a href="/">qstate notary</a>.</li>
+</ol>
+<p><b>Non-custodial:</b> Tensorust never holds the funds. The deposit address belongs to Relay's protocol, and Relay's solver pays the store directly. Payout and refund addresses are screened against the OFAC SDN list.</p>
+
+<h2>Plugins</h2>
+<ul>
+  <li>Any store: the API below, or the payment link from <code>POST /api/pay/invoice</code>.</li>
+</ul>
+
+<h2>API</h2>
+<p>JSON over HTTPS. Base URL <code>https://qstate.tensorust.com</code>. An API key is optional: send the payout wallet and a webhook secret with each invoice, or register a store once (below) and send its key as <code>Authorization: Bearer tpk_…</code>; the store's payout wallet and webhook URL then apply, and its webhooks are signed with the store's <code>whsec_…</code> secret.</p>
+<table>
+<tr><th>Call</th><th>What it does</th></tr>
+<tr><td><code>GET /api/pay/assets</code></td><td>Payout and payment assets (keys such as <code>usdc-base</code>, <code>usdt-tron</code>, <code>btc-bitcoin</code>), price currencies, the fee and limits.</td></tr>
+<tr><td><code>POST /api/pay/invoice</code></td><td>Create an invoice. Returns its <code>id</code> and <code>pay_url</code> (send the buyer there).</td></tr>
+<tr><td><code>GET /api/pay/invoice?id=inv_…</code></td><td>Status: <code>open</code>, <code>paid</code> or <code>expired</code>, payment addresses, payout transaction.</td></tr>
+<tr><td><code>POST /api/pay/stores</code></td><td>Register a store: <code>{name, payout: {asset, address}, webhook_url?}</code>. Returns <code>api_key</code> and <code>webhook_secret</code> once. <code>GET</code> with the key shows the store.</td></tr>
+<tr><td><code>POST /api/pay/checkout</code></td><td>Used by the payment page: <code>{invoice, asset, refund_to?}</code> returns a deposit address for the buyer's coin.</td></tr>
+</table>
+<pre>curl -X POST https://qstate.tensorust.com/api/pay/invoice -H 'content-type: application/json' -d '{
+  "amount": "49.99", "currency": "USD",
+  "payout": { "asset": "usdc-base", "address": "0xYourWallet" },
+  "order_id": "1042", "description": "Order #1042", "merchant_name": "Example Store",
+  "webhook_url": "https://store.example/?wc-api=tensorust_pay",
+  "webhook_secret": "a-random-secret-of-16-or-more-characters",
+  "return_url": "https://store.example/thank-you", "cancel_url": "https://store.example/cart",
+  "expires_in_minutes": 60
+}'</pre>
+<p>Stablecoin payouts settle 1 USD = 1 USDC or USDT. Other payout coins convert at the live USD price when the invoice is created; other currencies convert to USD at the European Central Bank reference rate.</p>
+
+<h2>Webhook</h2>
+<p>When an invoice is paid, the service POSTs <code>{"type":"invoice.paid","created":…,"invoice":{…}}</code> to <code>webhook_url</code> with the header <code>X-Tensorust-Signature: t=&lt;unix seconds&gt;,v1=&lt;hex&gt;</code>, where <code>v1 = HMAC-SHA256(webhook_secret, t + "." + raw body)</code>. It retries on later status checks until it gets a 2xx. Verify the signature, then check that the invoice id matches the one you stored for the order. Poll <code>GET /api/pay/invoice</code> as a backup.</p>
+<p>Webhooks are sent as soon as a payment is seen by a status check (the payment page polls every few seconds, and stores can poll too); an hourly sweep re-checks the rest and retries failed deliveries, up to 20 times.</p>
+
+<h2>Register a store</h2>
+<p>For plugins that ask for an API key and a webhook secret (Hyperswitch, Invoice Ninja). The payout address is screened against the OFAC SDN list.</p>
+<form id="store" autocomplete="off">
+<p><label>Store name<br><input id="s-name" required maxlength="120" style="width:100%"></label></p>
+<p><label>Payout coin and network<br><select id="s-asset" required style="width:100%"></select></label></p>
+<p><label>Payout wallet address<br><input id="s-addr" required style="width:100%"></label></p>
+<p><label>Webhook URL (optional; plugins usually send their own)<br><input id="s-hook" type="url" style="width:100%"></label></p>
+<p><button type="submit">Create store key</button></p>
+</form>
+<pre id="s-out" hidden></pre>
+<script>
+(async () => {
+  const sel = document.getElementById("s-asset");
+  try { const a = await (await fetch("/api/pay/assets")).json(); for (const x of a.assets) sel.add(new Option(x.name, x.key)); } catch { sel.add(new Option("usdc-base", "usdc-base")); }
+  document.getElementById("store").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const out = document.getElementById("s-out");
+    const v = (id) => document.getElementById(id).value.trim();
+    const r = await fetch("/api/pay/stores", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: v("s-name"), payout: { asset: v("s-asset"), address: v("s-addr") }, webhook_url: v("s-hook") || undefined }) });
+    const j = await r.json();
+    out.hidden = false;
+    out.textContent = r.ok ? `Store ${j.store.id}
+API key:        ${j.api_key}
+Webhook secret: ${j.webhook_secret}
+
+Save both now: they are shown only once.` : `Error: ${j.error}`;
+  });
+})();
+</script>
+
+<p class="mute">Source: <a href="https://github.com/Mattbusel/qstate-notary/tree/main/service/lib/pay">github.com/Mattbusel/qstate-notary</a>.</p>
+
+<p class="mute">Tensorust LLC, New York, USA · <a href="mailto:mattbusel@tensorust.com">mattbusel@tensorust.com</a> · <a href="/pay/">Tensorust Pay</a> · <a href="/pay/terms.html">Terms</a> · <a href="/pay/privacy.html">Privacy</a></p>
+</main>
+</body>
+</html>

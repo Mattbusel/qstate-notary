@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tensorust Pay terms</title>
+<link rel="icon" href="/favicon.ico">
+<style>
+  :root { --bg:#fff; --ink:#14171c; --mute:#5d6673; --line:#e3e6eb; --chip:#f3f5f8; --acc:#1f6feb; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#0e1116; --ink:#e6edf3; --mute:#8d96a0; --line:#2b313a; --chip:#161b22; --acc:#4493f8; } }
+  body { margin:0; font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--ink); }
+  main { max-width:760px; margin:0 auto; padding:32px 18px 64px; }
+  h1 { font-size:28px; margin:0 0 6px; } h2 { font-size:19px; margin:30px 0 8px; } a { color:var(--acc); }
+  code, pre { font:13px ui-monospace,Menlo,Consolas,monospace; background:var(--chip); border-radius:6px; }
+  code { padding:1px 5px; } pre { padding:12px; overflow:auto; }
+  table { border-collapse:collapse; width:100%; font-size:14px; } td, th { border-bottom:1px solid var(--line); padding:6px 4px; text-align:left; vertical-align:top; }
+  .mute { color:var(--mute); }
+</style>
+</head>
+<body>
+<main>
+<h1>Tensorust Pay terms</h1>
+<p class="mute">Effective December 7, 2026. Tensorust LLC ("Tensorust", "we") operates Tensorust Pay at qstate.tensorust.com.</p>
+<h2>1. What the service does</h2>
+<p>Tensorust Pay creates invoices for stores and, for each buyer payment, requests a single-use deposit address from Relay (relay.link). Relay's protocol converts the deposit and delivers the invoice's payout amount to the wallet the store configured. Tensorust does not take custody of, hold, or control any funds, and is not a party to the sale between the store and the buyer.</p>
+<h2>2. Fee</h2>
+<p>Tensorust charges 0.85% of each payment through Relay's app-fee mechanism. The fee is included in the amount the buyer is asked to send, with network and routing costs, and is shown on the payment page before payment.</p>
+<h2>3. Stores</h2>
+<p>A store is responsible for the payout address it enters (a wrong address cannot be corrected after payment), for its own products, refunds to its customers, taxes and legal obligations, and for keeping its webhook secret private. Stablecoin payouts are fixed at 1 USD = 1 token; other payout coins use the price when the invoice is created.</p>
+<h2>4. Buyers</h2>
+<p>Send exactly the amount shown, once, on the network shown, from a wallet you control. A smaller amount is refunded; a larger amount pays the invoice and the surplus is refunded. Tokens or networks other than the one shown are not processed and may be lost. Refunds go to the refund address you give, or otherwise to the sending address.</p>
+<h2>5. Restrictions</h2>
+<p>The service may not be used by or for persons on the OFAC Specially Designated Nationals list, for sanctioned jurisdictions, or for unlawful goods or services. Payout and refund addresses are screened against the OFAC SDN list and refused when listed. Relay applies its own screening and terms (relay.link).</p>
+<h2>6. No warranty, limitation of liability</h2>
+<p>The service is provided "as is" without warranties. Blockchain networks, Relay and price sources can be delayed or fail. To the extent permitted by law, Tensorust's total liability for any claim is limited to the fees it received for the payment concerned.</p>
+<h2>7. Changes and contact</h2>
+<p>We may change these terms or the fee with notice on this page; changes apply to invoices created afterwards. Questions: mattbusel@tensorust.com. These terms are governed by the laws of the State of New York.</p>
+
+<p class="mute">Tensorust LLC, New York, USA · <a href="mailto:mattbusel@tensorust.com">mattbusel@tensorust.com</a> · <a href="/pay/">Tensorust Pay</a> · <a href="/pay/terms.html">Terms</a> · <a href="/pay/privacy.html">Privacy</a></p>
+</main>
+</body>
+</html>

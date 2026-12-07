@@ -15,6 +15,10 @@
     {
       "source": "/.well-known/qstate-notary-key",
       "destination": "/api/key"
+    },
+    {
+      "source": "/pay/:id(inv_[A-Za-z0-9]+)",
+      "destination": "/pay/checkout.html"
     }
   ],
   "headers": [
@@ -32,6 +36,10 @@
     {
       "path": "/api/swap/sanctions?refresh=1",
       "schedule": "17 6 * * *"
+    },
+    {
+      "path": "/api/pay/sweep",
+      "schedule": "7 * * * *"
     }
   ]
 }

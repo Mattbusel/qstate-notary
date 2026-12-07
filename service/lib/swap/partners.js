@@ -19,6 +19,14 @@ const BUILTIN = {
     name: "SHKeeper", url: "https://github.com/vsys-host/shkeeper.io", share_bps: MAX_PARTNER_BPS, evm: null, solana: null,
     note: "Auto-conversion of incoming payments (vsys-host/shkeeper.io#191). Wallet not named yet: the share accrues in the ledger until it is.",
   },
+  hyperswitch: {
+    name: "Hyperswitch (Juspay)", url: "https://github.com/juspay/hyperswitch", share_bps: MAX_PARTNER_BPS, evm: null, solana: null,
+    note: "Tensorust Pay crypto connector in Hyperswitch. Wallet not named yet: the share accrues in the ledger until it is.",
+  },
+  invoiceninja: {
+    name: "Invoice Ninja", url: "https://github.com/invoiceninja/invoiceninja", share_bps: MAX_PARTNER_BPS, evm: null, solana: null,
+    note: "Tensorust Pay gateway driver in Invoice Ninja (invoiceninja/invoiceninja#1511). Wallet not named yet: the share accrues in the ledger until it is.",
+  },
 };
 
 function validate(id, p) {
