@@ -10,13 +10,15 @@ import { quoteSwap, serviceInfo } from "../lib/swap/quote.js";
 import { getPolicy, registerPolicy } from "../lib/swap/policy.js";
 import { submitCowOrder, swapReceipt } from "../lib/swap/receipt.js";
 import { zoraCreateCoin } from "../lib/swap/zora.js";
+import { createDeposit, depositStatus } from "../lib/swap/deposit.js";
+import { partnerLedger } from "../lib/swap/ledger.js";
 import { SwapError } from "../lib/swap/util.js";
 import { CHAINS, FEE_BPS } from "../lib/swap/config.js";
 
 const MCP_URL = `${BASE}/api/mcp`;
 const VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 const SERVER = { name: "qstate-notary", title: "qstate post-quantum notary and swap (Tensorust)", version: "0.2.0", websiteUrl: `${BASE}/` };
-const INSTRUCTIONS = "Tensorust qstate tools. (1) Post-quantum notary: notarize_hash signs a digest with the notary's UTC time and your context using ML-DSA-87 (FIPS 204) AND SLH-DSA-SHAKE-256f (FIPS 205); a receipt is valid only if both verify. notarize_batch covers up to 1,000 digests with one signature over an RFC 9162 Merkle root. Paid per call in USDC on Base over x402 ($0.01 / $0.10); verify_receipt, verify_signature, get_public_key, sha256_text are free. (2) qstate swap: swap_quote returns a quote and an unsigned transaction (EVM chains, Solana, cross-chain incl. BTC) from 0x, KyberSwap, Velora, CoW, Jupiter, Relay, LI.FI, deBridge or THORChain, best net price first; your own wallet signs it, funds never leave your custody. Tensorust's 0.85% integrator fee is set through each aggregator's fee parameter and shown in every quote. Attach a spending policy (swap_policy_create) and any swap over its per-swap or daily USD limit, or outside its chains/tokens/wallets, returns no transaction until t-of-n approvers sign the exact swap with hybrid ML-DSA-87 + SLH-DSA keys. swap_receipt issues a free post-quantum notary receipt for an executed swap. Built on the open-source qstate crate: hybrid ML-DSA + SLH-DSA, 51 suites, checked against NIST ACVP vectors, fuzzed in CI.";
+const INSTRUCTIONS = "Tensorust qstate tools. (1) Post-quantum notary: notarize_hash signs a digest with the notary's UTC time and your context using ML-DSA-87 (FIPS 204) AND SLH-DSA-SHAKE-256f (FIPS 205); a receipt is valid only if both verify. notarize_batch covers up to 1,000 digests with one signature over an RFC 9162 Merkle root. Paid per call in USDC on Base over x402 ($0.01 / $0.10); verify_receipt, verify_signature, get_public_key, sha256_text are free. (2) qstate swap: swap_quote returns a quote and an unsigned transaction (EVM chains, Solana, cross-chain incl. BTC) from 0x, KyberSwap, Velora, CoW, Jupiter, Relay, LI.FI, deBridge or THORChain, best net price first; your own wallet signs it, funds never leave your custody. Tensorust's 0.85% integrator fee is set through each aggregator's fee parameter and shown in every quote. Attach a spending policy (swap_policy_create) and any swap over its per-swap or daily USD limit, or outside its chains/tokens/wallets, returns no transaction until t-of-n approvers sign the exact swap with hybrid ML-DSA-87 + SLH-DSA keys. swap_receipt issues a free post-quantum notary receipt for an executed swap. swap_deposit_address returns a deposit address (EVM, Solana or Bitcoin) that converts whatever is sent to it and delivers to a recipient: exact-output invoices or reusable auto-conversion. Apps that send swaps can pass partner to receive up to half of the fee (swap_partners). Built on the open-source qstate crate: hybrid ML-DSA + SLH-DSA, 51 suites, checked against NIST ACVP vectors, fuzzed in CI.";
 
 const RO = { readOnlyHint: true, destructiveHint: false, openWorldHint: false, idempotentHint: true };
 const HASH_PROPS = {
@@ -62,6 +64,7 @@ const SWAP_PROPS = {
   approval: { type: "object", description: "{expires, nonce} from the approval request", properties: { expires: { type: "string" }, nonce: { type: "string" } } },
   approvals: { type: "array", description: "[{fingerprint, signature}] hybrid signatures over approval.message", items: { type: "object", properties: { fingerprint: { type: "string" }, signature: { type: "string" } } } },
   dry: { type: "boolean", description: "Price only: no transaction, nothing recorded" },
+  partner: { type: "string", description: "Optional revenue-share partner id of the app sending the swap (see swap_partners); it receives up to half of the fee, the user still pays it once" },
 };
 TOOLS.push(
   { name: "swap_quote", title: "Swap quote + unsigned transaction (policy-gated)", annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true, idempotentHint: false },
@@ -82,6 +85,15 @@ TOOLS.push(
   { name: "zora_create_coin", title: "Create a Zora coin (Base)", annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true, idempotentHint: false },
     description: "Unsigned deploy transaction for a new Zora coin on Base (the creator's wallet signs it). Tensorust is set as platform referrer, so Zora's protocol pays Tensorust the platform-referrer share of the coin's trading fees (disclosed in the result).",
     inputSchema: { type: "object", properties: { creator: { type: "string" }, name: { type: "string" }, symbol: { type: "string" }, metadata_uri: { type: "string", description: "ipfs:// or https:// URI of the coin metadata JSON" }, currency: { type: "string", enum: ["ZORA", "ETH", "CREATOR_COIN", "CREATOR_COIN_OR_ZORA"] }, payout_recipient: { type: "string" } }, required: ["creator", "name", "symbol", "metadata_uri"] } },
+  { name: "swap_deposit_address", title: "Deposit address: pay or convert by plain transfer", annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true, idempotentHint: false },
+    description: `A Relay deposit address: whatever is sent to it (a plain transfer from any wallet or exchange, on an EVM chain, Solana or Bitcoin) is converted and delivered to recipient, on the same chain or another. With buy_amount it is a single-use invoice address that delivers exactly buy_amount and tells you the exact amount to send; with sell_amount it is a conversion address (reusable unless single_use) for auto-converting incoming payments. Tensorust's ${(FEE_BPS / 100).toFixed(2)}% fee goes through Relay's appFees. Funds never pass through Tensorust; refunds go to refund_to.`,
+    inputSchema: { type: "object", properties: { chain: { type: "string", enum: CHAIN_ENUM }, sell_token: { type: "string", description: "Token deposited (0x address, mint, or native/BTC/SOL)" }, dest_chain: { type: "string", enum: CHAIN_ENUM }, buy_token: { type: "string" }, recipient: { type: "string" }, refund_to: { type: "string", description: "Address on chain for refunds" }, buy_amount: { type: "string", description: "Exact output in buy_token base units (invoice)" }, sell_amount: { type: "string", description: "Expected deposit in sell_token base units (conversion address)" }, single_use: { type: "boolean" }, partner: { type: "string" } }, required: ["chain", "sell_token", "buy_token", "recipient", "refund_to"] } },
+  { name: "swap_deposit_status", title: "Deposit address status + PQ receipts", annotations: RO,
+    description: "What arrived at a deposit address from swap_deposit_address, what was delivered (in/out transactions, amounts), and a post-quantum notary receipt for each filled deposit. Free.",
+    inputSchema: { type: "object", properties: { address: { type: "string" }, request_id: { type: "string" } } } },
+  { name: "swap_partners", title: "Revenue-share partners and their ledger", annotations: RO,
+    description: "Projects that receive up to half of the qstate swap fee on swaps they send. With id: that partner's routed volume, the share paid inside the swaps, the share owed from the ledger and weekly payouts.",
+    inputSchema: { type: "object", properties: { id: { type: "string" } } } },
   { name: "swap_info", title: "qstate swap: fee, sources, chains", annotations: RO,
     description: "The swap service's fee and its basis, every aggregator source with its fee mechanism and recipient, supported chains and the policy rules. Free.",
     inputSchema: { type: "object", properties: {} } },
@@ -130,7 +142,7 @@ async function callTool(name, args, params, req) {
       return { content: [text(JSON.stringify(r))], structuredContent: r };
     }
     case "swap_info": { const r = serviceInfo(); return { content: [text(JSON.stringify(r))], structuredContent: r }; }
-    case "swap_quote": case "swap_policy_create": case "swap_policy_get": case "swap_cow_order": case "swap_receipt": case "zora_create_coin": {
+    case "swap_quote": case "swap_policy_create": case "swap_policy_get": case "swap_cow_order": case "swap_receipt": case "zora_create_coin": case "swap_deposit_address": case "swap_deposit_status": case "swap_partners": {
       let r;
       try {
         if (name === "swap_quote") r = await quoteSwap(args, { dry: args.dry === true });
@@ -138,6 +150,9 @@ async function callTool(name, args, params, req) {
         else if (name === "swap_policy_get") r = { status: 200, body: await getPolicy(args.policy_id) };
         else if (name === "swap_cow_order") r = await submitCowOrder(args);
         else if (name === "zora_create_coin") r = await zoraCreateCoin(args);
+        else if (name === "swap_deposit_address") r = await createDeposit(args);
+        else if (name === "swap_deposit_status") r = await depositStatus(args);
+        else if (name === "swap_partners") r = await partnerLedger(args);
         else r = await swapReceipt(args);
       } catch (e) {
         if (e instanceof SwapError) return fail(e.message);

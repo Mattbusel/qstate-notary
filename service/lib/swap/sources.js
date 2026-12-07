@@ -4,6 +4,7 @@
 import { encodeFunctionData, hashTypedData } from "viem";
 import { CHAINS, KEYS, NATIVE, RECIPIENT, SOURCES, WSOL, ZERO } from "./config.js";
 import { SwapError, bps, getJson } from "./util.js";
+import { kyberFee, relayAppFees, splitFor } from "./partners.js";
 
 const now = () => Math.floor(Date.now() / 1000);
 const isNative = (t) => String(t).toLowerCase() === NATIVE.toLowerCase();
@@ -30,7 +31,8 @@ export async function kyberswap(ctx) {
   const c = CHAINS[ctx.chain];
   const side = feeSide(ctx.chain, ctx.sell_token, ctx.buy_token);
   const h = { "x-client-id": KEYS.kyberClient() };
-  const q = new URLSearchParams({ tokenIn: ctx.sell_token, tokenOut: ctx.buy_token, amountIn: ctx.sell_amount, feeAmount: String(ctx.fee_bps), isInBps: "true", chargeFeeBy: side === "sell" ? "currency_in" : "currency_out", feeReceiver: RECIPIENT.evm, gasInclude: "true" });
+  const kf = kyberFee(splitFor(ctx.partner, "kyberswap", ctx.fee_bps), ctx.fee_bps, ctx.partner); // several receivers when a partner has a wallet
+  const q = new URLSearchParams({ tokenIn: ctx.sell_token, tokenOut: ctx.buy_token, amountIn: ctx.sell_amount, feeAmount: kf.feeAmount, isInBps: "true", chargeFeeBy: side === "sell" ? "currency_in" : "currency_out", feeReceiver: kf.feeReceiver, gasInclude: "true" });
   const r = await getJson(`https://aggregator-api.kyberswap.com/${c.kyber}/api/v1/routes?${q}`, { headers: h });
   if (!r.ok || r.json?.code !== 0 || !r.json?.data?.routeSummary) throw fail("kyberswap", r.json?.message ?? `HTTP ${r.status}`);
   const rs = r.json.data.routeSummary;
@@ -223,7 +225,7 @@ export async function relay(ctx) {
   if (!key) throw fail("relay", "not configured (RELAY_API_KEY)", 501);
   const oc = CHAINS[ctx.chain], dc = CHAINS[ctx.dest_chain ?? ctx.chain];
   const cur = (chain, t) => CHAINS[chain].kind === "evm" ? (isNative(t) ? ZERO : t) : CHAINS[chain].kind === "solana" ? (t === WSOL ? "11111111111111111111111111111111" : t) : t;
-  const body = { user: ctx.taker, recipient: ctx.recipient, originChainId: oc.relay, destinationChainId: dc.relay, originCurrency: cur(ctx.chain, ctx.sell_token), destinationCurrency: cur(ctx.dest_chain ?? ctx.chain, ctx.buy_token), amount: ctx.sell_amount, tradeType: "EXACT_INPUT", slippageTolerance: String(ctx.slippage_bps), appFees: [{ recipient: RECIPIENT.ops, fee: String(ctx.fee_bps) }], referrer: "tensorust.com" };
+  const body = { user: ctx.taker, recipient: ctx.recipient, originChainId: oc.relay, destinationChainId: dc.relay, originCurrency: cur(ctx.chain, ctx.sell_token), destinationCurrency: cur(ctx.dest_chain ?? ctx.chain, ctx.buy_token), amount: ctx.sell_amount, tradeType: "EXACT_INPUT", slippageTolerance: String(ctx.slippage_bps), appFees: relayAppFees(splitFor(ctx.partner, "relay", ctx.fee_bps), ctx.fee_bps, ctx.partner), referrer: "tensorust.com" };
   const r = await getJson("https://api.relay.link/quote/v3", { method: "POST", body, headers: { "x-api-key": key }, timeoutMs: 15000 });
   if (!r.ok || !r.json?.steps) throw fail("relay", r.json?.message ?? `HTTP ${r.status}`);
   const j = r.json;

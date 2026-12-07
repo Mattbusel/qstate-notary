@@ -71,7 +71,7 @@ export const CHAINS = {
     rpc: rpc("linea", "https://linea-rpc.publicnode.com", "https://rpc.linea.build"), explorer: "https://lineascan.build/tx/",
     wrapped: "0xe5D7C2a44FfDDf6b295A15c148167daaAf5Cf34f",
     majors: ["0x176211869ca2b568f2a7d4ee941e073a821ee1ff", "0xe5d7c2a44ffddf6b295a15c148167daaaf5cf34f"] },
-  bitcoin: { kind: "bitcoin", label: "Bitcoin", llama: "coingecko", cross_chain_only: true, explorer: "https://mempool.space/tx/", majors: ["btc"] },
+  bitcoin: { kind: "bitcoin", label: "Bitcoin", llama: "coingecko", relay: 8253038, cross_chain_only: true, explorer: "https://mempool.space/tx/", majors: ["btc"] },
   solana: { kind: "solana", label: "Solana", llama: "solana", relay: 792703809, lifi: 1151111081099710,
     rpc: rpc("solana", "https://api.mainnet-beta.solana.com", "https://solana-rpc.publicnode.com"), explorer: "https://solscan.io/tx/",
     majors: ["EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v", "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB", WSOL] },

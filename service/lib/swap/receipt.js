@@ -5,6 +5,7 @@ import { CHAINS, RECIPIENT, chainOf } from "./config.js";
 import { db, migrate } from "./db.js";
 import { SwapError, canonicalJson, getJson, sha256hex } from "./util.js";
 import { notarize } from "../notary.mjs";
+import { partners } from "./partners.js";
 import { key as notaryKey, BASE } from "../service.js";
 
 const TRANSFER = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef";
@@ -90,14 +91,14 @@ export async function swapReceipt(input) {
       r = rows[0] ?? null;
     }
     const matches = Boolean(r && r.tx_to === String(tx.to ?? "").toLowerCase() && r.tx_data_hash === dataHash);
-    const recipients = [RECIPIENT.evm, RECIPIENT.ops].map(pad);
+    const recipients = [RECIPIENT.evm, RECIPIENT.ops, ...Object.values(partners()).map((p) => p.evm).filter(Boolean)].map(pad);
     const fees = (rc.logs ?? []).filter((l) => l.topics?.[0] === TRANSFER && l.topics.length === 3 && recipients.includes(l.topics[2])).map((l) => ({ token: l.address.toLowerCase(), to: "0x" + l.topics[2].slice(26), amount: BigInt(l.data).toString() }));
     if (!matches && !fees.length) throw new SwapError("this transaction was not released by qstate swap (no matching quote and no Tensorust fee transfer)", 404);
     const record = {
       type: "qstate-swap-executed/v1", chain, chain_id: c.id, tx_hash: h, block: Number(BigInt(rc.blockNumber)), from: String(tx.from).toLowerCase(), to: String(tx.to).toLowerCase(), status: "success",
       calldata_sha256: dataHash, release_id: r?.id ?? null, release_match: matches, source: r?.source ?? null, policy_id: r?.policy_id ?? null, approved: r?.approved ?? null, approvers: r?.approvers ?? null,
       sell_token: r?.sell_token ?? null, buy_token: r?.buy_token ?? null, sell_amount: r?.sell_amount ?? null,
-      fee_transfers: fees, fee_note: fees.length ? "ERC-20 transfers to the Tensorust fee recipient in this transaction's logs." : "No ERC-20 fee transfer in the logs: the fee was native coin (not visible in logs) or is paid later (CoW weekly, Relay app balance, THORChain RUNE).",
+      fee_transfers: fees, partner: r?.partner ?? null, partner_bps: r?.partner_bps ?? 0, fee_note: fees.length ? "ERC-20 transfers to the Tensorust (and partner) fee recipients in this transaction's logs." : "No ERC-20 fee transfer in the logs: the fee was native coin (not visible in logs) or is paid later (CoW weekly, Relay app balance, THORChain RUNE).",
       explorer: c.explorer + h,
     };
     const out = sign(record, `qstate-swap executed ${chain} ${h.slice(0, 20)}`);

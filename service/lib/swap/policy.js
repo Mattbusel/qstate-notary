@@ -251,8 +251,8 @@ export async function recordRelease(r) {
         ), spent as (
           select coalesce(sum(usd), 0) as s from qswap_release where ${policyId}::text is not null and policy_id = ${policyId} and counted and created_at >= (date_trunc('day', now() at time zone 'utc') at time zone 'utc')
         )
-        insert into qswap_release (id, policy_id, intent_id, counted, chain, dest_chain, source, taker, sell_token, buy_token, sell_amount, usd, approved, approvers, tx_to, tx_data_hash, order_uid, fee_bps, fee_recipient, fee_token, fee_amount)
-        select ${r.id}, ${policyId}, ${r.intent_id}, not prior.p, ${r.chain}, ${r.dest_chain ?? null}, ${r.source}, ${r.taker}, ${r.sell_token}, ${r.buy_token}, ${r.sell_amount}, ${r.usd}, ${r.approved}, ${r.approvers ? JSON.stringify(r.approvers) : null}::jsonb, ${r.tx_to ?? null}, ${r.tx_data_hash ?? null}, ${r.order_uid ?? null}, ${r.fee_bps}, ${r.fee_recipient}, ${r.fee_token ?? null}, ${r.fee_amount ?? null}
+        insert into qswap_release (id, policy_id, intent_id, counted, chain, dest_chain, source, taker, sell_token, buy_token, sell_amount, usd, approved, approvers, tx_to, tx_data_hash, order_uid, fee_bps, fee_recipient, fee_token, fee_amount, partner, partner_bps, partner_paid)
+        select ${r.id}, ${policyId}, ${r.intent_id}, not prior.p, ${r.chain}, ${r.dest_chain ?? null}, ${r.source}, ${r.taker}, ${r.sell_token}, ${r.buy_token}, ${r.sell_amount}, ${r.usd}, ${r.approved}, ${r.approvers ? JSON.stringify(r.approvers) : null}::jsonb, ${r.tx_to ?? null}, ${r.tx_data_hash ?? null}, ${r.order_uid ?? null}, ${r.fee_bps}, ${r.fee_recipient}, ${r.fee_token ?? null}, ${r.fee_amount ?? null}, ${r.partner ?? null}, ${r.partner_bps ?? 0}, ${r.partner_paid ?? null}
         from prior, spent
         where ${r.approved} or ${daily}::numeric is null or prior.p or spent.s + coalesce(${r.usd}::numeric, 0) <= ${daily}::numeric
         returning id, counted`,

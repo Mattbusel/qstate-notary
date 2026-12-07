@@ -8,6 +8,7 @@ import { approvalRequest, checkApprovals, getPolicyRow, intentId, recordRelease,
 import { SwapError, bps, canonicalJson, getJson, normAddr, normAmount, normToken, sha256hex, tokenInfo, usdValue } from "./util.js";
 import { notarize } from "../notary.mjs";
 import { screenAddresses } from "./sanctions.js";
+import { feeShare, resolvePartner, splitFor } from "./partners.js";
 import { key as notaryKey, BASE } from "../service.js";
 
 const ERC20 = [
@@ -122,7 +123,8 @@ export async function quoteSwap(input, { dry = false } = {}) {
     viol = violations(policy, swap, spent);
   }
   const intent = { policy_id: s.policy_id ?? "", chain: s.chain, dest_chain: s.dest_chain, sell_token: s.sell_token, buy_token: s.buy_token, sell_amount: s.sell_amount, taker: s.taker, recipient: s.recipient };
-  const ctx = { ...s, fee_bps, sell_info: sInfo, buy_info: bInfo, warnings, build: false };
+  const partner = resolvePartner(input.partner, warnings);
+  const ctx = { ...s, fee_bps, partner, sell_info: sInfo, buy_info: bInfo, warnings, build: false };
 
   if (viol.length) {
     if (input.approvals) {
@@ -159,6 +161,8 @@ export async function quoteSwap(input, { dry = false } = {}) {
     } else chosen = built.ok[0];
   }
 
+  const split = splitFor(partner, chosen.source, chosen.fee.bps);
+  const share = feeShare(split, partner, chosen.source);
   const isEvm = CHAINS[s.chain].kind === "evm";
   const allowance = isEvm && !dry ? await allowanceInfo(s.chain, chosen.allowance, s.taker) : chosen.allowance;
   const txData = chosen.tx?.data ?? chosen.tx?.serialized ?? null;
@@ -167,6 +171,7 @@ export async function quoteSwap(input, { dry = false } = {}) {
     taker: s.taker, sell_token: s.sell_token, buy_token: s.buy_token, sell_amount: s.sell_amount, usd, approved: Boolean(appr?.ok), approvers: appr?.signers ?? null,
     tx_to: chosen.tx?.to?.toLowerCase?.() ?? null, tx_data_hash: txData ? sha256hex(String(txData).toLowerCase()) : null, order_uid: null,
     fee_bps: chosen.fee.bps, fee_recipient: chosen.fee.recipient, fee_token: chosen.fee.token, fee_amount: chosen.fee.amount != null ? String(chosen.fee.amount) : null,
+    partner: split.partner, partner_bps: split.partner_bps, partner_paid: split.paid,
   };
   let rel = null;
   if (!dry) {
@@ -190,7 +195,7 @@ export async function quoteSwap(input, { dry = false } = {}) {
     sell: tokenView(s.chain, s.sell_token, s.sell_amount, sInfo),
     buy: { ...tokenView(bc, s.buy_token, chosen.buy_amount, bInfo), min_amount: chosen.min_buy_amount },
     slippage_bps: s.slippage_bps,
-    fee: chosen.fee,
+    fee: share ? { ...chosen.fee, share } : chosen.fee,
     transaction: chosen.tx ?? null,
     ...(chosen.steps && chosen.steps.length > 1 ? { steps: chosen.steps } : {}),
     ...(chosen.order ? { order: chosen.order } : {}),
@@ -204,7 +209,7 @@ export async function quoteSwap(input, { dry = false } = {}) {
       ? "Approve the vault relayer if needed (allowance.approve_tx), sign order.typed_data with the taker wallet (eth_signTypedData_v4), then POST it to order.submit.url or to /api/swap/cow-order. After it fills, POST {quote_id, order_uid} to /api/swap/receipt for a post-quantum notary receipt."
       : chosen.kind === "deposit-address" ? "Send exactly sell.amount to deposit.address from the taker wallet (memo if given), then POST {quote_id, tx_hash} to /api/swap/receipt."
       : `Sign and send transaction with the taker wallet${allowance?.approve_tx ? " (after allowance.approve_tx)" : ""}, then POST {quote_id, tx_hash${CHAINS[s.chain].kind === "solana" ? " (the signature)" : ""}} to ${BASE}/api/swap/receipt for a post-quantum notary receipt of the executed swap.`,
-    disclosure: disclosure(chosen.fee.bps),
+    disclosure: disclosure(chosen.fee.bps) + (share ? ` ${share.partner_name} (the app that sent this swap) receives ${share.partner_bps} bps of that fee.` : ""),
     warnings: [...warnings, ...(chosen.warnings ?? [])].length ? [...warnings, ...(chosen.warnings ?? [])] : undefined,
     qstate: LIBRARY.facts,
   };
@@ -216,16 +221,18 @@ export function serviceInfo() {
     service: "qstate swap (Tensorust LLC)",
     what: "Non-custodial swap quotes and unsigned transactions for AI agents and wallets across EVM chains, Solana and Bitcoin (cross-chain), with spending policies enforced by post-quantum t-of-n approvals and post-quantum notary receipts for executed swaps.",
     endpoints: {
-      quote: `POST ${BASE}/api/swap/quote {chain, sell_token, buy_token, sell_amount, taker, dest_chain?, recipient?, slippage_bps?, source?, policy_id?, approval?, approvals?}`,
+      quote: `POST ${BASE}/api/swap/quote {chain, sell_token, buy_token, sell_amount, taker, dest_chain?, recipient?, slippage_bps?, source?, policy_id?, approval?, approvals?, partner?}`,
       price: `POST ${BASE}/api/swap/quote?dry=1 (same body; no transaction, nothing recorded)`,
       policy: `POST ${BASE}/api/swap/policy {policy, signatures?}; GET ${BASE}/api/swap/policy?id=<policy_id>`,
       cow_order: `POST ${BASE}/api/swap/cow-order {chain, order, signature, from, quote_id?}`,
       receipt: `POST ${BASE}/api/swap/receipt {quote_id?, chain, tx_hash | signature | order_uid}`,
       sanctions: `GET ${BASE}/api/swap/sanctions (OFAC SDN list version in use)`,
+      deposit: `POST ${BASE}/api/swap/deposit {chain, sell_token, dest_chain?, buy_token, recipient, refund_to, buy_amount (exact output, single-use address) | sell_amount (conversion address), single_use?, partner?}; GET ${BASE}/api/swap/deposit?address=<deposit address>`,
+      partners: `GET ${BASE}/api/swap/partners (revenue-share partners); GET ${BASE}/api/swap/partners?id=<id> (that partner's volume, share paid in-transaction, ledger owed and payouts)`,
       zora_coin: `POST ${BASE}/api/swap/zora-coin {creator, name, symbol, metadata_uri, currency?}: unsigned Zora coin deploy on Base with Tensorust as platform referrer`,
       mcp: `${BASE}/api/mcp (tools swap_quote, swap_policy_create, swap_policy_get, swap_cow_order, swap_receipt, zora_create_coin, swap_info)`,
     },
-    fee: { bps: FEE_BPS, percent: `${(FEE_BPS / 100).toFixed(2)}%`, basis: FEE_BASIS, cow_cap_bps: 100 },
+    fee: { bps: FEE_BPS, percent: `${(FEE_BPS / 100).toFixed(2)}%`, basis: FEE_BASIS, cow_cap_bps: 100, revenue_share: `Integrating projects can receive up to half of the fee on the swaps they send (partner: "<id>"); KyberSwap and Relay split it in the transaction, other sources through the public ledger at ${BASE}/api/swap/partners.` },
     sources: Object.fromEntries(Object.entries(SOURCES).map(([k, v]) => [k, { name: v.name, kind: v.kind, chains: v.chains, fee_mechanism: v.fee, fee_recipient: v.recipient(), configured: !v.needs || Boolean(process.env[v.needs]?.trim()), docs: v.docs }])),
     chains: Object.fromEntries(Object.entries(CHAINS).map(([k, c]) => [k, { label: c.label, chain_id: c.id, kind: c.kind }])),
     policy: {

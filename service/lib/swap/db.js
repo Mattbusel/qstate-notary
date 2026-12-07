@@ -57,6 +57,22 @@ export function migrate() {
       await sql`create index if not exists qswap_release_intent on qswap_release (intent_id, created_at)`;
       await sql`create index if not exists qswap_release_lookup on qswap_release (chain, taker, tx_to, created_at)`;
       await sql`create unique index if not exists qswap_release_executed on qswap_release (chain, executed_tx) where executed_tx is not null`;
+      // Revenue share: which partner project sent the swap, its share and how that share is paid (onchain | ledger).
+      await sql`alter table qswap_release add column if not exists partner text`;
+      await sql`alter table qswap_release add column if not exists partner_bps int not null default 0`;
+      await sql`alter table qswap_release add column if not exists partner_paid text`;
+      await sql`create index if not exists qswap_release_partner on qswap_release (partner, created_at) where partner is not null`;
+      // Weekly payouts of ledger-owed partner shares (written by Tensorust's payout job; one row per payment).
+      await sql`create table if not exists qswap_partner_payout (
+        tx_hash text primary key,
+        partner text not null,
+        chain text not null,
+        token text not null,
+        amount text not null,
+        usd numeric not null,
+        period_end date,
+        note text,
+        created_at timestamptz not null default now())`;
     })().catch((e) => { ready = null; throw e; });
   }
   return ready;
