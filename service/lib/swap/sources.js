@@ -4,7 +4,7 @@
 import { encodeFunctionData, hashTypedData } from "viem";
 import { CHAINS, KEYS, NATIVE, RECIPIENT, SOURCES, WSOL, ZERO } from "./config.js";
 import { SwapError, bps, getJson } from "./util.js";
-import { kyberFee, relayAppFees, splitFor } from "./partners.js";
+import { feeRecipientEvm, kyberFee, relayAppFees, splitFor } from "./partners.js";
 
 const now = () => Math.floor(Date.now() / 1000);
 const isNative = (t) => String(t).toLowerCase() === NATIVE.toLowerCase();
@@ -48,7 +48,7 @@ export async function kyberswap(ctx) {
   const feeAmt = side === "sell" ? bps(ctx.sell_amount, ctx.fee_bps) : (BigInt(out) * BigInt(ctx.fee_bps)) / BigInt(10000 - ctx.fee_bps);
   return {
     source: "kyberswap", kind: "transaction", buy_amount: out, min_buy_amount: minOut(out, ctx.slippage_bps),
-    fee: feeBlock("kyberswap", { token: feeToken, amount: feeAmt, side, bpsv: ctx.fee_bps }),
+    fee: feeBlock("kyberswap", { recipient: feeRecipientEvm(ctx.partner, "kyberswap"), token: feeToken, amount: feeAmt, side, bpsv: ctx.fee_bps }),
     tx, allowance: isNative(ctx.sell_token) ? null : { token: ctx.sell_token, spender: built?.routerAddress ?? r.json.data.routerAddress, amount: ctx.sell_amount },
     usd: { sell: rs.amountInUsd != null ? Number(rs.amountInUsd) : null, buy: rs.amountOutUsd != null ? Number(rs.amountOutUsd) : null },
     route: { router: r.json.data.routerAddress, gas: rs.gas },
@@ -63,7 +63,7 @@ export async function zerox(ctx) {
   const c = CHAINS[ctx.chain];
   const side = feeSide(ctx.chain, ctx.sell_token, ctx.buy_token);
   const feeToken = side === "sell" ? ctx.sell_token : ctx.buy_token;
-  const q = new URLSearchParams({ chainId: String(c.id), sellToken: ctx.sell_token, buyToken: ctx.buy_token, sellAmount: ctx.sell_amount, taker: ctx.taker, slippageBps: String(ctx.slippage_bps), swapFeeRecipient: RECIPIENT.evm, swapFeeBps: String(ctx.fee_bps), swapFeeToken: feeToken });
+  const q = new URLSearchParams({ chainId: String(c.id), sellToken: ctx.sell_token, buyToken: ctx.buy_token, sellAmount: ctx.sell_amount, taker: ctx.taker, slippageBps: String(ctx.slippage_bps), swapFeeRecipient: feeRecipientEvm(ctx.partner, "0x"), swapFeeBps: String(ctx.fee_bps), swapFeeToken: feeToken });
   if (ctx.recipient && ctx.recipient !== ctx.taker) q.set("recipient", ctx.recipient);
   const r = await getJson(`https://api.0x.org/swap/allowance-holder/${ctx.build ? "quote" : "price"}?${q}`, { headers: { "0x-api-key": key, "0x-version": "v2" } });
   if (!r.ok || r.json?.liquidityAvailable === false || !r.json?.buyAmount) throw fail("0x", r.json?.liquidityAvailable === false ? "no liquidity" : (r.json?.message ?? r.json?.name ?? `HTTP ${r.status}`));
@@ -71,7 +71,7 @@ export async function zerox(ctx) {
   const t = j.transaction;
   return {
     source: "0x", kind: "transaction", buy_amount: j.buyAmount, min_buy_amount: j.minBuyAmount ?? minOut(j.buyAmount, ctx.slippage_bps),
-    fee: feeBlock("0x", { token: j.fees?.integratorFee?.token ?? feeToken, amount: j.fees?.integratorFee?.amount ?? null, side, bpsv: ctx.fee_bps, note: j.fees?.zeroExFee ? `0x also charges its own fee on this trade: ${j.fees.zeroExFee.amount} of ${j.fees.zeroExFee.token}.` : "On non-custom 0x plans, positive slippage (trade surplus) goes to 0x." }),
+    fee: feeBlock("0x", { recipient: feeRecipientEvm(ctx.partner, "0x"), token: j.fees?.integratorFee?.token ?? feeToken, amount: j.fees?.integratorFee?.amount ?? null, side, bpsv: ctx.fee_bps, note: j.fees?.zeroExFee ? `0x also charges its own fee on this trade: ${j.fees.zeroExFee.amount} of ${j.fees.zeroExFee.token}.` : "On non-custom 0x plans, positive slippage (trade surplus) goes to 0x." }),
     tx: t ? { chainId: c.id, from: ctx.taker, to: t.to, data: t.data, value: String(t.value ?? "0"), gas: t.gas ? String(t.gas) : undefined, gasPrice: t.gasPrice ? String(t.gasPrice) : undefined, note: t.gasPrice ? "Some 0x liquidity sources reject transactions priced above gasPrice; keep the gas price at or below it." : undefined } : null,
     allowance: isNative(ctx.sell_token) ? null : { token: ctx.sell_token, spender: j.issues?.allowance?.spender ?? j.allowanceTarget ?? t?.to, amount: ctx.sell_amount },
     route: { fills: j.route?.fills?.map((f) => f.source) },
@@ -112,14 +112,14 @@ export const COW_ORDER_TYPES = {
     { name: "partiallyFillable", type: "bool" }, { name: "sellTokenBalance", type: "string" }, { name: "buyTokenBalance", type: "string" },
   ],
 };
-export const cowAppData = (feeBps, extra = {}) => JSON.stringify({ appCode: "tensorust-qstate-swap", metadata: { partnerFee: { volumeBps: Math.min(feeBps, 100), recipient: RECIPIENT.evm }, ...extra }, version: "1.16.0" });
+export const cowAppData = (feeBps, extra = {}, recipient = RECIPIENT.evm) => JSON.stringify({ appCode: "tensorust-qstate-swap", metadata: { partnerFee: { volumeBps: Math.min(feeBps, 100), recipient }, ...extra }, version: "1.16.0" });
 
 export async function cow(ctx) {
   const c = CHAINS[ctx.chain];
   if (!c.cow) throw fail("cow", `CoW Protocol does not run on ${c.label}`, 422);
   if (isNative(ctx.sell_token)) throw fail("cow", "CoW orders sell ERC-20 tokens; wrap the native coin first or use another source", 422);
   const feeBps = Math.min(ctx.fee_bps, 100);
-  const appData = cowAppData(feeBps);
+  const appData = cowAppData(feeBps, {}, feeRecipientEvm(ctx.partner, "cow"));
   const body = { sellToken: ctx.sell_token, buyToken: ctx.buy_token, sellAmountBeforeFee: ctx.sell_amount, kind: "sell", from: ctx.taker, receiver: ctx.recipient, appData, signingScheme: "eip712", priceQuality: "optimal", validFor: 1800 };
   const r = await getJson(`https://api.cow.fi/${c.cow}/api/v1/quote`, { method: "POST", body, timeoutMs: 15000 });
   const qt = r.json?.quote;
@@ -140,7 +140,7 @@ export async function cow(ctx) {
   const digest = hashTypedData({ domain, types: COW_ORDER_TYPES, primaryType: "Order", message: { ...order, sellAmount: BigInt(order.sellAmount), buyAmount: BigInt(order.buyAmount), feeAmount: 0n } });
   return {
     source: "cow", kind: "eip712-order", buy_amount: net.toString(), min_buy_amount: minBuy.toString(),
-    fee: feeBlock("cow", { token: ctx.buy_token, amount: partner, side: "buy", bpsv: feeBps, note: `CoW also charges its protocol fee (${r.json.protocolFeeBps ?? "?"} bps on this quote), already inside the quoted amount.` }),
+    fee: feeBlock("cow", { recipient: feeRecipientEvm(ctx.partner, "cow"), token: ctx.buy_token, amount: partner, side: "buy", bpsv: feeBps, note: `CoW also charges its protocol fee (${r.json.protocolFeeBps ?? "?"} bps on this quote), already inside the quoted amount.` }),
     tx: null,
     order: {
       typed_data: { domain, types: { EIP712Domain: [{ name: "name", type: "string" }, { name: "version", type: "string" }, { name: "chainId", type: "uint256" }, { name: "verifyingContract", type: "address" }], ...COW_ORDER_TYPES }, primaryType: "Order", message: order },
@@ -279,7 +279,7 @@ export async function debridge(ctx) {
   if (!dest || dest === ctx.chain) throw fail("debridge", "deBridge DLN here is for cross-chain swaps (set dest_chain)", 422);
   if (!DLN_CHAIN[ctx.chain] || !DLN_CHAIN[dest]) throw fail("debridge", "chain not supported by deBridge DLN", 422);
   const tok = (chain, t) => CHAINS[chain].kind === "evm" && isNative(t) ? ZERO : t;
-  const q = new URLSearchParams({ srcChainId: String(DLN_CHAIN[ctx.chain]), srcChainTokenIn: tok(ctx.chain, ctx.sell_token), srcChainTokenInAmount: ctx.sell_amount, dstChainId: String(DLN_CHAIN[dest]), dstChainTokenOut: tok(dest, ctx.buy_token), dstChainTokenOutAmount: "auto", dstChainTokenOutRecipient: ctx.recipient, srcChainOrderAuthorityAddress: ctx.taker, dstChainOrderAuthorityAddress: ctx.recipient, affiliateFeePercent: String(ctx.fee_bps / 100), affiliateFeeRecipient: CHAINS[ctx.chain].kind === "evm" ? RECIPIENT.evm : RECIPIENT.solana, senderAddress: ctx.taker, referralCode: "0" });
+  const q = new URLSearchParams({ srcChainId: String(DLN_CHAIN[ctx.chain]), srcChainTokenIn: tok(ctx.chain, ctx.sell_token), srcChainTokenInAmount: ctx.sell_amount, dstChainId: String(DLN_CHAIN[dest]), dstChainTokenOut: tok(dest, ctx.buy_token), dstChainTokenOutAmount: "auto", dstChainTokenOutRecipient: ctx.recipient, srcChainOrderAuthorityAddress: ctx.taker, dstChainOrderAuthorityAddress: ctx.recipient, affiliateFeePercent: String(ctx.fee_bps / 100), affiliateFeeRecipient: CHAINS[ctx.chain].kind === "evm" ? feeRecipientEvm(ctx.partner, "debridge") : RECIPIENT.solana, senderAddress: ctx.taker, referralCode: "0" });
   const r = await getJson(`https://dln.debridge.finance/v1.0/dln/order/create-tx?${q}`, { timeoutMs: 15000 });
   const j = r.json;
   if (!r.ok || !j?.estimation) throw fail("debridge", j?.errorMessage ?? j?.message ?? `HTTP ${r.status}`);
@@ -288,7 +288,7 @@ export async function debridge(ctx) {
   const t = j.tx;
   return {
     source: "debridge", kind: CHAINS[ctx.chain].kind === "evm" ? "transaction" : "solana-transaction", buy_amount: out?.amount, min_buy_amount: out?.recommendedAmount ?? out?.amount,
-    fee: { bps: ctx.fee_bps, percent: `${(ctx.fee_bps / 100).toFixed(2)}%`, recipient: CHAINS[ctx.chain].kind === "evm" ? RECIPIENT.evm : RECIPIENT.solana, token: ctx.sell_token, amount: aff?.payload?.feeAmount ?? null, side: "sell", collected_by: "affiliateFeePercent + affiliateFeeRecipient on DLN create-tx; on EVM the DLN contract transfers the affiliate fee to the recipient when a solver claims the order (Solana: withdrawn later)." },
+    fee: { bps: ctx.fee_bps, percent: `${(ctx.fee_bps / 100).toFixed(2)}%`, recipient: CHAINS[ctx.chain].kind === "evm" ? feeRecipientEvm(ctx.partner, "debridge") : RECIPIENT.solana, token: ctx.sell_token, amount: aff?.payload?.feeAmount ?? null, side: "sell", collected_by: "affiliateFeePercent + affiliateFeeRecipient on DLN create-tx; on EVM the DLN contract transfers the affiliate fee to the recipient when a solver claims the order (Solana: withdrawn later)." },
     tx: t && CHAINS[ctx.chain].kind === "evm" ? { chainId: CHAINS[ctx.chain].id, from: ctx.taker, to: t.to, data: t.data, value: String(t.value ?? "0") } : t ? { chain: "solana", encoding: "hex", serialized: t.data, signer: ctx.taker } : null,
     allowance: CHAINS[ctx.chain].kind === "evm" && !isNative(ctx.sell_token) ? { token: ctx.sell_token, spender: t?.allowanceTarget ?? t?.to, amount: ctx.sell_amount } : null,
     order_id: j.orderId, note: "deBridge adds its own fixed protocol fee in the native coin (included in tx.value).",

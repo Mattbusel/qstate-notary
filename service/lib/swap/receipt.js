@@ -151,7 +151,7 @@ export async function submitCowOrder(input) {
   const appData = input.app_data ?? cowAppData(FEE_BPS);
   let app;
   try { app = JSON.parse(appData); } catch { throw new SwapError("app_data must be the JSON string returned with the quote"); }
-  if (String(app?.metadata?.partnerFee?.recipient ?? "").toLowerCase() !== RECIPIENT.evm.toLowerCase()) throw new SwapError("app_data must carry the Tensorust partner fee returned with the quote");
+  if (![RECIPIENT.evm, RECIPIENT.ops].map((a) => a.toLowerCase()).includes(String(app?.metadata?.partnerFee?.recipient ?? "").toLowerCase())) throw new SwapError("app_data must carry the Tensorust partner fee returned with the quote");
   const domain = { name: "Gnosis Protocol", version: "v2", chainId: c.id, verifyingContract: COW_SETTLEMENT };
   let signer;
   try {

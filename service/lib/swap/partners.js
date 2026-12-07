@@ -65,10 +65,16 @@ export function splitFor(partner, source, feeBps = FEE_BPS) {
   return { partner: partner.id, tensorust_bps: feeBps - pb, partner_bps: pb, paid: onchain ? "onchain" : "ledger" };
 }
 
+/** EVM fee recipient for a source. A partner-tagged swap whose share is paid from the ledger sends the whole fee to the
+ * ops wallet, so the weekly sweeper can pay the partner's half before forwarding the rest (never to Matthew's wallet first). */
+export function feeRecipientEvm(partner, source) {
+  return partner && splitFor(partner, source).paid === "ledger" ? RECIPIENT.ops : RECIPIENT.evm;
+}
+
 /** KyberSwap fee parameters: comma-separated feeAmount/feeReceiver for several receivers (docs.kyberswap.com). */
 export function kyberFee(split, feeBps = FEE_BPS, partner = null) {
   if (split?.paid === "onchain" && partner?.evm) return { feeAmount: `${split.tensorust_bps},${split.partner_bps}`, feeReceiver: `${RECIPIENT.evm},${partner.evm}` };
-  return { feeAmount: String(feeBps), feeReceiver: RECIPIENT.evm };
+  return { feeAmount: String(feeBps), feeReceiver: partner ? RECIPIENT.ops : RECIPIENT.evm };
 }
 
 /** Relay appFees array: one entry per recipient, each claimed from its own Relay app balance. */
