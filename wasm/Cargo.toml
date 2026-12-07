@@ -1,0 +1,22 @@
+[package]
+name = "qstate-notary-wasm"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+publish = false
+description = "WASM bindings over the qstate crate (crates.io 0.1.0) for the Tensorust post-quantum notary"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+qstate = "=0.1.0"
+wasm-bindgen = "=0.2.129"
+getrandom = { version = "0.4", features = ["wasm_js"] }
+zeroize = "1.8"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"

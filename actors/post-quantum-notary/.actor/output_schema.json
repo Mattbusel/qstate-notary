@@ -1,0 +1,36 @@
+{
+ "actorOutputSchemaVersion": 1,
+ "title": "Output",
+ "properties": {
+  "items": {
+   "type": "string",
+   "title": "Notarized items",
+   "description": "One row per item with its digest and Merkle inclusion proof, plus free error rows",
+   "template": "{{links.apiDefaultDatasetUrl}}/items?view=items"
+  },
+  "allFields": {
+   "type": "string",
+   "title": "All fields (JSON)",
+   "description": "Every field of every row, including audit paths",
+   "template": "{{links.apiDefaultDatasetUrl}}/items"
+  },
+  "receipt": {
+   "type": "string",
+   "title": "Signed receipt",
+   "description": "RECEIPT: the hybrid ML-DSA-87 + SLH-DSA-SHAKE-256f signed receipt over the Merkle root",
+   "template": "{{links.apiDefaultKeyValueStoreUrl}}/records/RECEIPT"
+  },
+  "publicKey": {
+   "type": "string",
+   "title": "Notary public key",
+   "description": "PUBLIC_KEY: the key the receipt verifies against",
+   "template": "{{links.apiDefaultKeyValueStoreUrl}}/records/PUBLIC_KEY"
+  },
+  "runSummary": {
+   "type": "string",
+   "title": "Run summary",
+   "description": "RUN_SUMMARY: items, errors, mode, seconds",
+   "template": "{{links.apiDefaultKeyValueStoreUrl}}/records/RUN_SUMMARY"
+  }
+ }
+}

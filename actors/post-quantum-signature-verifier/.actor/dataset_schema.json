@@ -1,0 +1,190 @@
+{
+ "actorSpecification": 1,
+ "fields": {
+  "type": "object",
+  "properties": {
+   "type": {
+    "type": "string"
+   },
+   "ref": {
+    "type": [
+     "string",
+     "null"
+    ]
+   },
+   "valid": {
+    "type": [
+     "boolean",
+     "null"
+    ]
+   },
+   "mlDsa": {
+    "type": [
+     "boolean",
+     "null"
+    ]
+   },
+   "slhDsa": {
+    "type": [
+     "boolean",
+     "null"
+    ]
+   },
+   "keyMatchesMessage": {
+    "type": [
+     "boolean",
+     "null"
+    ]
+   },
+   "fieldsMatch": {
+    "type": [
+     "boolean",
+     "null"
+    ]
+   },
+   "inclusion": {
+    "type": [
+     "boolean",
+     "null"
+    ]
+   },
+   "hashMatches": {
+    "type": [
+     "boolean",
+     "null"
+    ]
+   },
+   "receiptType": {
+    "type": [
+     "string",
+     "null"
+    ]
+   },
+   "hash": {
+    "type": [
+     "string",
+     "null"
+    ]
+   },
+   "merkleRoot": {
+    "type": [
+     "string",
+     "null"
+    ]
+   },
+   "notarizedAt": {
+    "type": [
+     "string",
+     "null"
+    ]
+   },
+   "context": {
+    "type": [
+     "string",
+     "null"
+    ]
+   },
+   "checkedAgainst": {
+    "type": [
+     "string",
+     "null"
+    ]
+   },
+   "suite": {
+    "type": [
+     "string",
+     "null"
+    ]
+   },
+   "signatureSuite": {
+    "type": [
+     "string",
+     "null"
+    ]
+   },
+   "publicKeyFingerprint": {
+    "type": [
+     "string",
+     "null"
+    ]
+   },
+   "error": {
+    "type": [
+     "string",
+     "null"
+    ]
+   },
+   "charged": {
+    "type": [
+     "boolean",
+     "null"
+    ]
+   }
+  },
+  "additionalProperties": true
+ },
+ "views": {
+  "verdicts": {
+   "title": "Verdicts",
+   "transformation": {
+    "fields": [
+     "type",
+     "ref",
+     "valid",
+     "mlDsa",
+     "slhDsa",
+     "inclusion",
+     "fieldsMatch",
+     "hash",
+     "notarizedAt",
+     "context",
+     "error"
+    ]
+   },
+   "display": {
+    "component": "table",
+    "properties": {
+     "type": {
+      "label": "Type"
+     },
+     "ref": {
+      "label": "Item"
+     },
+     "valid": {
+      "label": "Valid",
+      "format": "boolean"
+     },
+     "mlDsa": {
+      "label": "ML-DSA",
+      "format": "boolean"
+     },
+     "slhDsa": {
+      "label": "SLH-DSA",
+      "format": "boolean"
+     },
+     "inclusion": {
+      "label": "In batch",
+      "format": "boolean"
+     },
+     "fieldsMatch": {
+      "label": "Fields match",
+      "format": "boolean"
+     },
+     "hash": {
+      "label": "Digest"
+     },
+     "notarizedAt": {
+      "label": "Notarized at",
+      "format": "date"
+     },
+     "context": {
+      "label": "Context"
+     },
+     "error": {
+      "label": "Error"
+     }
+    }
+   }
+  }
+ }
+}

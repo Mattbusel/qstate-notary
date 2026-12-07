@@ -1,0 +1,13 @@
+{
+  "name": "qstate-notary",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Post-quantum notary (qstate hybrid ML-DSA-87 + SLH-DSA-SHAKE-256f) over x402 and MCP",
+  "dependencies": {
+    "@coinbase/x402": "2.1.0",
+    "@x402/core": "2.28.0",
+    "@x402/evm": "2.28.0",
+    "@x402/extensions": "2.28.0"
+  }
+}

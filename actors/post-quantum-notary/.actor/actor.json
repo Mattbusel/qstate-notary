@@ -1,0 +1,27 @@
+{
+ "actorSpecification": 1,
+ "name": "post-quantum-notary",
+ "title": "Post-Quantum Notary: Signed Receipts for Pages, Files & Data",
+ "description": "Seal web pages, files, texts, hashes or any dataset with a post-quantum signed receipt: ML-DSA-87 + SLH-DSA (NIST FIPS 204/205) via the open-source qstate crate. One receipt covers the whole run; every item gets its own Merkle proof, verifiable offline.",
+ "version": "1.0",
+ "buildTag": "latest",
+ "meta": {
+  "generatedBy": "Claude Code with Claude Opus 5.5"
+ },
+ "minMemoryMbytes": 256,
+ "maxMemoryMbytes": 4096,
+ "defaultRunOptions": {
+  "memoryMbytes": 512,
+  "timeoutSecs": 3600,
+  "build": "latest"
+ },
+ "input": "./input_schema.json",
+ "storages": {
+  "dataset": "./dataset_schema.json",
+  "keyValueStore": "./key_value_store_schema.json"
+ },
+ "output": "./output_schema.json",
+ "dockerfile": "../Dockerfile",
+ "readme": "../README.md",
+ "changelog": "../CHANGELOG.md"
+}

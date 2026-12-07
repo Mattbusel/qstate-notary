@@ -1,0 +1,27 @@
+{
+ "actorSpecification": 1,
+ "name": "post-quantum-signature-verifier",
+ "title": "Post-Quantum Signature Verifier: ML-DSA, SLH-DSA & Receipts",
+ "description": "Verify post-quantum signatures in bulk: qstate notary receipts with per-item Merkle proofs, and ML-DSA + SLH-DSA (NIST FIPS 204/205) hybrid signatures in all 51 qstate suites. Both halves checked, per-half results.",
+ "version": "1.0",
+ "buildTag": "latest",
+ "meta": {
+  "generatedBy": "Claude Code with Claude Opus 5.5"
+ },
+ "minMemoryMbytes": 256,
+ "maxMemoryMbytes": 4096,
+ "defaultRunOptions": {
+  "memoryMbytes": 256,
+  "timeoutSecs": 3600,
+  "build": "latest"
+ },
+ "input": "./input_schema.json",
+ "storages": {
+  "dataset": "./dataset_schema.json",
+  "keyValueStore": "./key_value_store_schema.json"
+ },
+ "output": "./output_schema.json",
+ "dockerfile": "../Dockerfile",
+ "readme": "../README.md",
+ "changelog": "../CHANGELOG.md"
+}

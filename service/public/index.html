@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>qstate notary: post-quantum receipts over x402 and MCP</title>
+<meta name="description" content="Post-quantum notary API: hybrid ML-DSA-87 + SLH-DSA-SHAKE-256f receipts for any digest, $0.01 per call in USDC on Base over x402, remote MCP server, free verification.">
+<link rel="alternate" type="text/plain" href="/llms.txt" title="llms.txt">
+<style>
+  :root { --fg:#16181d; --muted:#5b6170; --line:#e3e5ea; --bg:#fff; --code:#f5f6f8; --accent:#1f4fd1; }
+  @media (prefers-color-scheme: dark) { :root { --fg:#e8eaee; --muted:#9aa1ae; --line:#2a2e36; --bg:#111318; --code:#1a1d24; --accent:#7ea2ff; } }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  main { max-width:860px; margin:0 auto; padding:40px 20px 80px; }
+  h1 { font-size:30px; line-height:1.2; margin:0 0 8px; }
+  h2 { font-size:20px; margin:40px 0 10px; padding-top:8px; border-top:1px solid var(--line); }
+  h3 { font-size:16px; margin:22px 0 6px; }
+  p, li { color:var(--fg); }
+  .lede { color:var(--muted); font-size:17px; margin:0 0 20px; }
+  code, pre { font:13px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace; background:var(--code); border-radius:6px; }
+  code { padding:1px 5px; }
+  pre { padding:12px 14px; overflow-x:auto; border:1px solid var(--line); }
+  table { border-collapse:collapse; width:100%; font-size:15px; }
+  th, td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { color:var(--muted); font-weight:600; }
+  a { color:var(--accent); }
+  .note { border-left:3px solid var(--line); padding:4px 12px; color:var(--muted); }
+  .fp { word-break:break-all; }
+</style>
+</head>
+<body>
+<main>
+<h1>qstate notary</h1>
+<p class="lede">Post-quantum receipts for any digest. Send a hash, get back a receipt signed with <strong>ML-DSA-87</strong> (FIPS 204, lattice) <strong>and</strong> <strong>SLH-DSA-SHAKE-256f</strong> (FIPS 205, hash-based). A receipt is valid only if both signatures verify. Agents pay per call in USDC on Base over <a href="https://x402.org">x402</a>; no account, no API key.</p>
+
+<p>Built on <a href="https://github.com/Mattbusel/qstate">qstate</a> (<a href="https://crates.io/crates/qstate">crates.io</a>, MIT), compiled to WebAssembly. Source of this service: <a href="https://github.com/Mattbusel/qstate-notary">github.com/Mattbusel/qstate-notary</a>. Operated by Tensorust LLC.</p>
+
+<h2 id="why">Why a hybrid of two standards</h2>
+<p>A conventional notary signature (RSA, ECDSA, Ed25519) becomes forgeable once a large enough quantum computer exists, and a receipt is only useful if it stays unforgeable for as long as you keep the document. This notary signs every receipt twice, with the two NIST post-quantum signature standards that rest on different mathematics, at their highest security level. Forging a receipt needs both broken. If you are happy with an ECDSA timestamp, this is not for you.</p>
+
+<h2 id="pricing">Endpoints and prices</h2>
+<table>
+<tr><th>Call</th><th>What it does</th><th>Price</th></tr>
+<tr><td><code>POST /api/notarize</code></td><td>One digest: signed receipt over hash, hash algorithm, your context string, the notary's UTC time and a random nonce</td><td>$0.01</td></tr>
+<tr><td><code>POST /api/notarize/batch</code></td><td>1 to 1,000 digests: one hybrid signature over their RFC 9162 Merkle root, plus an inclusion proof per digest</td><td>$0.10</td></tr>
+<tr><td><code>POST /api/verify</code></td><td>Verify a receipt (and a batch item's inclusion proof), or any qstate signature of its 51 suites</td><td>free</td></tr>
+<tr><td><code>GET /api/key</code></td><td>Notary public key, fingerprint, suite, payment terms</td><td>free</td></tr>
+<tr><td><code>POST /api/mcp</code></td><td>Remote MCP server (Streamable HTTP) with the same tools</td><td>same as above</td></tr>
+</table>
+<p>Payment: x402 v2, scheme <code>exact</code>, network <code>eip155:8453</code> (Base), asset USDC <code>0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913</code>, settled through Coinbase's CDP facilitator. You are charged only when the receipt is signed; bad input gets a free 400 before any payment.</p>
+
+<h2 id="notary-key">Notary key</h2>
+<p>Suite <code>mldsa87+slh-shake-256f</code>. Fingerprint:</p>
+<p class="fp"><code>df61d8eb9f99059c5b256b1abe624cabe599bae391961653e6ef1fd422fe806a</code></p>
+<p>Full public key (2,658 bytes, qstate <code>HybridPublicKey</code> encoding): <a href="/api/key">/api/key</a>.</p>
+
+<h2 id="quickstart">Quick start</h2>
+<h3>HTTP with an x402 client</h3>
+<pre>import { wrapFetchWithPayment } from "@x402/fetch";   // any x402 v2 client works
+const pay = wrapFetchWithPayment(fetch, yourWalletClient);
+const res = await pay("https://qstate.tensorust.com/api/notarize", {
+  method: "POST", headers: { "content-type": "application/json" },
+  body: JSON.stringify({ hash: "&lt;sha256 hex of your file&gt;", context: "invoice-2026-0042.pdf" }),
+});
+const receipt = await res.json();   // keep it whole: it is the proof</pre>
+<p>Without a payment the endpoint answers <code>402</code> with the terms in the <code>PAYMENT-REQUIRED</code> header and the body.</p>
+
+<h3>Request bodies</h3>
+<pre>POST /api/notarize        {"hash": "&lt;hex&gt;", "hash_alg": "sha256", "context": "optional label"}
+POST /api/notarize/batch  {"hashes": ["&lt;hex&gt;", ...], "hash_alg": "sha256", "context": "optional label"}
+POST /api/verify          {"receipt": {...}}                       single receipt
+                          {"receipt": {...}, "item": {"hash", "index", "audit_path"}}   one batch item
+                          {"public_key", "message", "context", "signature"}            any qstate signature</pre>
+<p><code>hash_alg</code>: sha256 (default), sha3-256, blake3, blake2s-256, sha512-256, sha384, sha3-384, sha512, sha3-512, blake2b-512. The notary never sees your data, only its digest.</p>
+
+<h3 id="mcp">MCP</h3>
+<pre>{ "mcpServers": { "qstate-notary": { "type": "http", "url": "https://qstate.tensorust.com/api/mcp" } } }</pre>
+<p>Tools: <code>notarize_hash</code> ($0.01), <code>notarize_batch</code> ($0.10), <code>verify_receipt</code>, <code>verify_signature</code>, <code>get_public_key</code>, <code>sha256_text</code> (free). Paid tools follow the x402 MCP transport: the unpaid call returns the payment terms; an x402 MCP client (<code>@x402/mcp</code>) signs them and retries with the payment in <code>params._meta["x402/payment"]</code>.</p>
+
+<h2 id="receipt">Receipt format</h2>
+<p>The signed bytes are the <code>message</code> field, a fixed list of <code>key=value</code> lines:</p>
+<pre>qstate-notary/v1
+type=single
+hash_alg=sha256
+hash=2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824
+context=invoice-2026-0042.pdf
+time=2026-12-07T12:00:00.000Z
+nonce=&lt;32 hex&gt;
+key=&lt;notary key fingerprint&gt;</pre>
+<p>A batch message has <code>type=batch</code>, <code>merkle=rfc9162-sha256</code>, <code>count</code> and <code>root</code> instead of <code>hash</code>. The signature is <code>qstate::hybrid::sign(notary_key, message, ctx = "tensorust.qstate-notary.v1")</code>, base64 in <code>signature</code> (54,485 bytes decoded; a whole receipt is about 74 KB of JSON). Batch leaves are your digest bytes; leaf hash <code>SHA-256(0x00 || digest)</code>, node hash <code>SHA-256(0x01 || left || right)</code>, audit paths and verification exactly as RFC 9162 section 2.1.</p>
+
+<h2 id="offline">Verify offline with the qstate crate</h2>
+<pre>// Cargo.toml: qstate = "0.1"
+use qstate::{HybridPublicKey, HybridSignature};
+
+let pk  = HybridPublicKey::from_bytes(&amp;hex_decode(PUBLIC_KEY_HEX))?;       // from /api/key, pin it
+let sig = HybridSignature::from_bytes(&amp;base64_decode(&amp;receipt.signature))?;
+assert!(qstate::verify(&amp;pk, receipt.message.as_bytes(), b"tensorust.qstate-notary.v1", &amp;sig));
+// then read hash=, time=, context= from receipt.message, and check key= equals hex(pk.fingerprint())</pre>
+<p>The repository has a complete command-line verifier, including batch inclusion proofs: <a href="https://github.com/Mattbusel/qstate-notary/tree/main/verify">verify/</a>.</p>
+
+<h2 id="measured">Measured</h2>
+<p>From the CI run that builds this WebAssembly (GitHub-hosted ubuntu-latest runner, Node 22): one receipt signs in about 220 ms, verifies in about 9 ms; a 1,000-digest batch signs in about 218 ms. Run <code>node scripts/smoke.mjs</code> in the repository to reproduce on your machine.</p>
+
+<h2 id="limits">What this is and is not</h2>
+<ul>
+<li><code>time</code> is the notary's clock (UTC) at signing, attested by the signature. It is not an RFC 3161 timestamp token and not a blockchain anchor.</li>
+<li>qstate is experimental research software and has not been audited. The RustCrypto <code>ml-dsa</code> and <code>slh-dsa</code> crates it builds on state they have not been independently audited either. Both halves of the key derive from one seed through SHAKE256 (see qstate's <code>hybrid</code> module docs for exactly what the combination claims).</li>
+<li>The notary signs what you send. It proves that a digest existed and was presented at that time with that context, not who created the underlying data.</li>
+</ul>
+
+<p class="note">Tensorust LLC &middot; <a href="mailto:mattbusel@tensorust.com">mattbusel@tensorust.com</a> &middot; <a href="/llms.txt">llms.txt</a> &middot; <a href="/openapi.json">openapi.json</a></p>
+</main>
+</body>
+</html>

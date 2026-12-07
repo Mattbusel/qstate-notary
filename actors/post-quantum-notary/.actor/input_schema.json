@@ -1,0 +1,95 @@
+{
+ "title": "Post-Quantum Notary input",
+ "type": "object",
+ "schemaVersion": 1,
+ "properties": {
+  "urls": {
+   "title": "Web pages or files (URLs)",
+   "type": "array",
+   "editor": "stringList",
+   "description": "Each URL is downloaded, hashed and notarized. A copy of each response up to 9 MB is kept in the run's key-value store (SNAPSHOT-00000, ...), so you hold the exact bytes the receipt covers.",
+   "prefill": [
+    "https://www.iana.org/help/example-domains",
+    "https://www.rfc-editor.org/rfc/rfc9162.txt"
+   ]
+  },
+  "texts": {
+   "title": "Texts",
+   "type": "array",
+   "editor": "stringList",
+   "description": "Each text is hashed as UTF-8 and notarized.",
+   "prefill": [
+    "Contract v3 approved by both parties on 2026-12-07"
+   ]
+  },
+  "hashes": {
+   "title": "Hex digests you already have",
+   "type": "array",
+   "editor": "stringList",
+   "description": "Digests of files you hashed yourself (the data never leaves your machine). All must use the hash algorithm below."
+  },
+  "datasetId": {
+   "title": "Dataset to notarize",
+   "type": "string",
+   "editor": "resourcePicker",
+   "resourceType": "dataset",
+   "resourcePermissions": [
+    "READ"
+   ],
+   "description": "Every item of this dataset is serialized as canonical JSON (sorted keys, RFC 8785 style), hashed and notarized. Use it to seal the output of any scraper run."
+  },
+  "datasetFields": {
+   "title": "Only these dataset fields",
+   "type": "array",
+   "editor": "stringList",
+   "description": "Optional: hash only these fields of each dataset item (for example url, price, title). Empty = the whole item."
+  },
+  "hashAlgorithm": {
+   "title": "Hash algorithm",
+   "type": "string",
+   "editor": "select",
+   "enum": [
+    "sha256",
+    "sha3-256",
+    "sha384",
+    "sha3-384",
+    "sha512",
+    "sha3-512",
+    "sha512-256",
+    "blake2b-512",
+    "blake2s-256",
+    "blake3"
+   ],
+   "default": "sha256",
+   "description": "Digest for texts, URLs and dataset items, and the algorithm of supplied hashes. blake3 is accepted for supplied hashes only."
+  },
+  "context": {
+   "title": "Context label",
+   "type": "string",
+   "editor": "textfield",
+   "maxLength": 256,
+   "description": "Optional label signed together with the digests (case number, invoice, build id). Up to 256 characters, no newlines."
+  },
+  "perItemReceipts": {
+   "title": "One standalone receipt per item",
+   "type": "boolean",
+   "default": false,
+   "description": "Off (default): ONE signed receipt covers every item, and each row carries its Merkle inclusion proof. On: a separate signed receipt per item (charged per receipt; slower)."
+  },
+  "storeSnapshots": {
+   "title": "Keep a copy of each URL's bytes",
+   "type": "boolean",
+   "default": true,
+   "description": "Save each downloaded response (up to 9 MB) to the key-value store next to the receipt."
+  },
+  "maxItems": {
+   "title": "Max items",
+   "type": "integer",
+   "default": 10000,
+   "minimum": 1,
+   "maximum": 100000,
+   "description": "Upper bound on items notarized in this run."
+  }
+ },
+ "required": []
+}

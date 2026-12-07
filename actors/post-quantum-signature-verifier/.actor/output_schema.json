@@ -1,0 +1,24 @@
+{
+ "actorOutputSchemaVersion": 1,
+ "title": "Output",
+ "properties": {
+  "verdicts": {
+   "type": "string",
+   "title": "Verdicts",
+   "description": "One row per verification plus free error rows",
+   "template": "{{links.apiDefaultDatasetUrl}}/items?view=verdicts"
+  },
+  "allFields": {
+   "type": "string",
+   "title": "All fields (JSON)",
+   "description": "Every field of every row",
+   "template": "{{links.apiDefaultDatasetUrl}}/items"
+  },
+  "runSummary": {
+   "type": "string",
+   "title": "Run summary",
+   "description": "RUN_SUMMARY: verified, valid, invalid",
+   "template": "{{links.apiDefaultKeyValueStoreUrl}}/records/RUN_SUMMARY"
+  }
+ }
+}

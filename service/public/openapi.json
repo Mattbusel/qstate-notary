@@ -1,0 +1,263 @@
+{
+ "openapi": "3.1.0",
+ "info": {
+  "title": "qstate notary",
+  "version": "0.1.0",
+  "description": "Post-quantum notary receipts (qstate hybrid ML-DSA-87 + SLH-DSA-SHAKE-256f). Paid calls use x402 (USDC on Base).",
+  "contact": {
+   "name": "Tensorust LLC",
+   "email": "mattbusel@tensorust.com",
+   "url": "https://qstate.tensorust.com/"
+  },
+  "license": {
+   "name": "MIT (service source)",
+   "url": "https://github.com/Mattbusel/qstate-notary"
+  }
+ },
+ "servers": [
+  {
+   "url": "https://qstate.tensorust.com"
+  }
+ ],
+ "paths": {
+  "/api/notarize": {
+   "post": {
+    "operationId": "notarize",
+    "summary": "Notarize one digest ($0.01 via x402)",
+    "x-payment-info": {
+     "protocol": "x402",
+     "price_usd": "0.01",
+     "network": "eip155:8453",
+     "asset": "USDC"
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "hash"
+        ],
+        "properties": {
+         "hash": {
+          "type": "string",
+          "description": "Hex digest of your data (64 hex chars for sha256)"
+         },
+         "hash_alg": {
+          "type": "string",
+          "enum": [
+           "sha256",
+           "sha3-256",
+           "blake3",
+           "blake2s-256",
+           "sha512-256",
+           "sha384",
+           "sha3-384",
+           "sha512",
+           "sha3-512",
+           "blake2b-512"
+          ],
+          "default": "sha256"
+         },
+         "context": {
+          "type": "string",
+          "maxLength": 256,
+          "description": "Optional label signed with the digest; no newlines"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Receipt",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "description": "qstate-notary/v1 receipt: message (signed text), signature (base64), fields mirrored from the message"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Invalid input (free)"
+     },
+     "402": {
+      "description": "Payment required (x402 v2). Terms in the PAYMENT-REQUIRED header and the body; retry with PAYMENT-SIGNATURE."
+     }
+    },
+    "security": [
+     {
+      "x402": []
+     }
+    ]
+   }
+  },
+  "/api/notarize/batch": {
+   "post": {
+    "operationId": "notarizeBatch",
+    "summary": "Notarize up to 1,000 digests under one signature ($0.10 via x402)",
+    "x-payment-info": {
+     "protocol": "x402",
+     "price_usd": "0.10",
+     "network": "eip155:8453",
+     "asset": "USDC"
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "hashes"
+        ],
+        "properties": {
+         "hashes": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 1000,
+          "items": {
+           "type": "string",
+           "description": "Hex digest of your data (64 hex chars for sha256)"
+          }
+         },
+         "hash_alg": {
+          "type": "string",
+          "enum": [
+           "sha256",
+           "sha3-256",
+           "blake3",
+           "blake2s-256",
+           "sha512-256",
+           "sha384",
+           "sha3-384",
+           "sha512",
+           "sha3-512",
+           "blake2b-512"
+          ],
+          "default": "sha256"
+         },
+         "context": {
+          "type": "string",
+          "maxLength": 256,
+          "description": "Optional label signed with the digest; no newlines"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "{receipt, items:[{index, hash, audit_path}]}"
+     },
+     "400": {
+      "description": "Invalid input (free)"
+     },
+     "402": {
+      "description": "Payment required (x402 v2). Terms in the PAYMENT-REQUIRED header and the body; retry with PAYMENT-SIGNATURE."
+     }
+    },
+    "security": [
+     {
+      "x402": []
+     }
+    ]
+   }
+  },
+  "/api/verify": {
+   "post": {
+    "operationId": "verify",
+    "summary": "Verify a receipt or any qstate signature (free)",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "receipt": {
+          "type": "object",
+          "description": "qstate-notary/v1 receipt: message (signed text), signature (base64), fields mirrored from the message"
+         },
+         "item": {
+          "type": "object",
+          "properties": {
+           "hash": {
+            "type": "string"
+           },
+           "index": {
+            "type": "integer"
+           },
+           "audit_path": {
+            "type": "array",
+            "items": {
+             "type": "string"
+            }
+           }
+          }
+         },
+         "public_key": {
+          "type": "string"
+         },
+         "message": {
+          "type": "string"
+         },
+         "message_encoding": {
+          "type": "string",
+          "enum": [
+           "utf8",
+           "hex",
+           "base64"
+          ]
+         },
+         "context": {
+          "type": "string"
+         },
+         "signature": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Verdict with per-half results"
+     },
+     "400": {
+      "description": "Invalid input"
+     }
+    },
+    "security": []
+   }
+  },
+  "/api/key": {
+   "get": {
+    "operationId": "publicKey",
+    "summary": "Notary public key and terms (free)",
+    "responses": {
+     "200": {
+      "description": "Public key document"
+     }
+    },
+    "security": []
+   }
+  }
+ },
+ "components": {
+  "securitySchemes": {
+   "x402": {
+    "type": "apiKey",
+    "in": "header",
+    "name": "PAYMENT-SIGNATURE",
+    "description": "x402 v2 payment payload (base64). Unpaid requests get 402 with terms in PAYMENT-REQUIRED."
+   }
+  }
+ }
+}

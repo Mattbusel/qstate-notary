@@ -1,0 +1,195 @@
+{
+ "actorSpecification": 1,
+ "fields": {
+  "type": "object",
+  "properties": {
+   "type": {
+    "type": "string"
+   },
+   "source": {
+    "type": [
+     "string",
+     "null"
+    ]
+   },
+   "sourceRef": {
+    "type": [
+     "string",
+     "null"
+    ]
+   },
+   "hash": {
+    "type": "string"
+   },
+   "hashAlgorithm": {
+    "type": "string"
+   },
+   "leafIndex": {
+    "type": "integer"
+   },
+   "auditPath": {
+    "type": "array"
+   },
+   "merkleRoot": {
+    "type": "string"
+   },
+   "batchSize": {
+    "type": "integer"
+   },
+   "notarizedAt": {
+    "type": "string"
+   },
+   "context": {
+    "type": "string"
+   },
+   "receiptUrl": {
+    "type": "string"
+   },
+   "notaryKeyFingerprint": {
+    "type": "string"
+   },
+   "suite": {
+    "type": "string"
+   },
+   "inclusionVerified": {
+    "type": "boolean"
+   },
+   "finalUrl": {
+    "type": [
+     "string",
+     "null"
+    ]
+   },
+   "httpStatus": {
+    "type": [
+     "integer",
+     "null"
+    ]
+   },
+   "contentType": {
+    "type": [
+     "string",
+     "null"
+    ]
+   },
+   "bytes": {
+    "type": [
+     "integer",
+     "null"
+    ]
+   },
+   "fetchedAt": {
+    "type": [
+     "string",
+     "null"
+    ]
+   },
+   "snapshotKey": {
+    "type": [
+     "string",
+     "null"
+    ]
+   },
+   "snapshotUrl": {
+    "type": [
+     "string",
+     "null"
+    ]
+   },
+   "preview": {
+    "type": [
+     "string",
+     "null"
+    ]
+   },
+   "datasetItemIndex": {
+    "type": [
+     "integer",
+     "null"
+    ]
+   },
+   "receipt": {
+    "type": [
+     "object",
+     "null"
+    ]
+   },
+   "error": {
+    "type": [
+     "string",
+     "null"
+    ]
+   },
+   "charged": {
+    "type": [
+     "boolean",
+     "null"
+    ]
+   }
+  },
+  "additionalProperties": true
+ },
+ "views": {
+  "items": {
+   "title": "Notarized items",
+   "transformation": {
+    "fields": [
+     "source",
+     "sourceRef",
+     "hash",
+     "hashAlgorithm",
+     "notarizedAt",
+     "leafIndex",
+     "merkleRoot",
+     "inclusionVerified",
+     "snapshotUrl",
+     "receiptUrl",
+     "error"
+    ]
+   },
+   "display": {
+    "component": "table",
+    "properties": {
+     "source": {
+      "label": "Source"
+     },
+     "sourceRef": {
+      "label": "Item"
+     },
+     "hash": {
+      "label": "Digest"
+     },
+     "hashAlgorithm": {
+      "label": "Alg"
+     },
+     "notarizedAt": {
+      "label": "Notarized at",
+      "format": "date"
+     },
+     "leafIndex": {
+      "label": "Leaf",
+      "format": "number"
+     },
+     "merkleRoot": {
+      "label": "Merkle root"
+     },
+     "inclusionVerified": {
+      "label": "Proof OK",
+      "format": "boolean"
+     },
+     "snapshotUrl": {
+      "label": "Snapshot",
+      "format": "link"
+     },
+     "receiptUrl": {
+      "label": "Receipt",
+      "format": "link"
+     },
+     "error": {
+      "label": "Error"
+     }
+    }
+   }
+  }
+ }
+}

@@ -1,0 +1,63 @@
+{
+ "actorId": "eBxcTN8yGvvuCp8Q4",
+ "store": {
+  "isPublic": true,
+  "title": "Post-Quantum Signature Verifier: ML-DSA, SLH-DSA & Receipts",
+  "description": "Verify post-quantum signatures in bulk: qstate notary receipts with per-item Merkle proofs, and ML-DSA + SLH-DSA (NIST FIPS 204/205) hybrid signatures in all 51 qstate suites. Both halves checked, per-half results.",
+  "categories": [
+   "DEVELOPER_TOOLS",
+   "AUTOMATION",
+   "OTHER"
+  ],
+  "seoTitle": "Post-Quantum Signature Verifier: ML-DSA & SLH-DSA",
+  "seoDescription": "Verify ML-DSA and SLH-DSA post-quantum signatures and notary receipts in bulk: both halves checked, Merkle proofs, all 51 qstate hybrid suites.",
+  "defaultRunOptions": {
+   "build": "latest",
+   "timeoutSecs": 3600,
+   "memoryMbytes": 256
+  },
+  "exampleRunInput": {
+   "body": "{\n  \"receiptUrl\": \"https://qstate.tensorust.com/samples/batch-receipt.json\",\n  \"items\": [\n    {\n      \"index\": 0,\n      \"hash\": \"f923a3fed66155896992379c854c394c58ace3241ea7ab706c21b905f9bc024d\",\n      \"audit_path\": [\n        \"54df9651bb8f810207c488896d60e519462c938618d0f8e76e1bb7a3813b4088\",\n        \"9a75c6b6b4d1b0c765da60fcbb615913bf482af2336ea884dd1e13e50a090c27\"\n      ]\n    },\n    {\n      \"index\": 1,\n      \"hash\": \"e551df0f18c375739c5877d3a48f217ccb89e0ef97a228df63d027914b40ca38\",\n      \"audit_path\": [\n        \"b27c5858c6927df297a9c3b8e44f2bb9c1aaafa5cbd893376d1db57bb108ff81\",\n        \"9a75c6b6b4d1b0c765da60fcbb615913bf482af2336ea884dd1e13e50a090c27\"\n      ]\n    }\n  ]\n}",
+   "contentType": "application/json; charset=utf-8"
+  }
+ },
+ "pricingInfos": [
+  {
+   "pricingModel": "PAY_PER_EVENT",
+   "pricingPerEvent": {
+    "actorChargeEvents": {
+     "verification": {
+      "eventTitle": "Verification",
+      "eventDescription": "One verdict: a receipt, a batch item's inclusion proof plus the receipt signature, or a qstate signature (both halves checked). Undecodable input rows are free.",
+      "isPrimaryEvent": true,
+      "eventTieredPricingUsd": {
+       "FREE": {
+        "tieredEventPriceUsd": 0.0015
+       },
+       "BRONZE": {
+        "tieredEventPriceUsd": 0.0015
+       },
+       "SILVER": {
+        "tieredEventPriceUsd": 0.00135
+       },
+       "GOLD": {
+        "tieredEventPriceUsd": 0.0012
+       },
+       "PLATINUM": {
+        "tieredEventPriceUsd": 0.0012
+       },
+       "DIAMOND": {
+        "tieredEventPriceUsd": 0.0012
+       }
+      }
+     },
+     "apify-actor-start": {
+      "eventTitle": "Actor Start",
+      "eventDescription": "Charged when the Actor starts running. Number of events charged depends on Actor memory (one event per GB, minimum one event).",
+      "eventPriceUsd": 5e-05
+     }
+    }
+   }
+  }
+ ]
+}

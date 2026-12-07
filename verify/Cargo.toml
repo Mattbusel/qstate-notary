@@ -1,0 +1,17 @@
+[package]
+name = "qstate-notary-verify"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+publish = false
+description = "Offline verifier for qstate notary receipts (qstate-notary/v1), using the qstate crate"
+
+[[bin]]
+name = "qstate-notary-verify"
+path = "src/main.rs"
+
+[dependencies]
+qstate = "=0.1.0"
+serde_json = "1"
+base64 = "0.22"
+sha2 = "0.10"

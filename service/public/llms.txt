@@ -1,0 +1,16 @@
+# qstate notary
+
+> Post-quantum notary API by Tensorust LLC. Send a digest (hash) of your data; get a receipt signed with ML-DSA-87 (FIPS 204) AND SLH-DSA-SHAKE-256f (FIPS 205) by the notary's qstate key, over the hash, your context string, the notary's UTC time and a nonce. Pay per call in USDC on Base over x402 (no account). Verification is free. Built on the open-source qstate Rust crate (experimental, not audited).
+
+## Endpoints
+- POST https://qstate.tensorust.com/api/notarize: {"hash": "<hex>", "hash_alg": "sha256", "context": "label"} -> receipt. $0.01 (x402, USDC, Base eip155:8453).
+- POST https://qstate.tensorust.com/api/notarize/batch: {"hashes": ["<hex>", ...up to 1000], "hash_alg": "sha256", "context": "label"} -> one receipt over the RFC 9162 Merkle root + an inclusion proof per hash. $0.10.
+- POST https://qstate.tensorust.com/api/verify: {"receipt": {...}, "item": {"hash","index","audit_path"}?} or {"public_key","message","context","signature"}. Free.
+- GET https://qstate.tensorust.com/api/key: notary public key, fingerprint, suite, payment terms. Free.
+- MCP (Streamable HTTP): https://qstate.tensorust.com/api/mcp. Tools: notarize_hash ($0.01), notarize_batch ($0.10), verify_receipt, verify_signature, get_public_key, sha256_text (free). Paid tools use the x402 MCP transport (payment in params._meta["x402/payment"]).
+
+## Docs
+- [Service docs](https://qstate.tensorust.com/): receipt format, offline verification, limits.
+- [OpenAPI](https://qstate.tensorust.com/openapi.json)
+- [Source](https://github.com/Mattbusel/qstate-notary)
+- [qstate crate](https://crates.io/crates/qstate)

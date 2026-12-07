@@ -1,0 +1,9 @@
+{
+  "name": "post-quantum-notary",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Post-quantum notary Actor: hybrid ML-DSA-87 + SLH-DSA-SHAKE-256f receipts (qstate) for URLs, files, texts, hashes and dataset items",
+  "dependencies": { "apify": "^3.8.0" },
+  "scripts": { "start": "node src/main.js" }
+}

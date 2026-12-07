@@ -1,0 +1,9 @@
+{
+  "name": "post-quantum-signature-verifier",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Post-quantum signature verifier Actor: qstate notary receipts and qstate hybrid ML-DSA + SLH-DSA signatures",
+  "dependencies": { "apify": "^3.8.0" },
+  "scripts": { "start": "node src/main.js" }
+}

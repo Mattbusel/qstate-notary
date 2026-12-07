@@ -1,0 +1,12 @@
+{
+ "actorKeyValueStoreSchemaVersion": 1,
+ "title": "Verifier run records",
+ "description": "Run summary.",
+ "collections": {
+  "runSummary": {
+   "title": "Run summary",
+   "description": "RUN_SUMMARY",
+   "key": "RUN_SUMMARY"
+  }
+ }
+}

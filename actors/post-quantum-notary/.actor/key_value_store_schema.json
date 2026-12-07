@@ -1,0 +1,27 @@
+{
+ "actorKeyValueStoreSchemaVersion": 1,
+ "title": "Post-Quantum Notary run records",
+ "description": "The signed receipt, the notary public key, the run summary and the URL snapshots.",
+ "collections": {
+  "receipt": {
+   "title": "Signed receipt",
+   "description": "RECEIPT: qstate-notary/v1 receipt (batch mode)",
+   "key": "RECEIPT"
+  },
+  "publicKey": {
+   "title": "Notary public key",
+   "description": "PUBLIC_KEY",
+   "key": "PUBLIC_KEY"
+  },
+  "runSummary": {
+   "title": "Run summary",
+   "description": "RUN_SUMMARY",
+   "key": "RUN_SUMMARY"
+  },
+  "snapshots": {
+   "title": "URL snapshots",
+   "description": "SNAPSHOT-00000 ...: the exact bytes each URL returned (up to 9 MB)",
+   "keyPrefix": "SNAPSHOT-"
+  }
+ }
+}

@@ -1,0 +1,87 @@
+{
+ "actorId": "zVLRw1CgxxnnI6mWJ",
+ "store": {
+  "isPublic": true,
+  "title": "Post-Quantum Notary: Signed Receipts for Pages, Files & Data",
+  "description": "Seal web pages, files, texts, hashes or any dataset with a post-quantum signed receipt: ML-DSA-87 + SLH-DSA (NIST FIPS 204/205) via the open-source qstate crate. One receipt covers the whole run; every item gets its own Merkle proof, verifiable offline.",
+  "categories": [
+   "DEVELOPER_TOOLS",
+   "AUTOMATION",
+   "OTHER"
+  ],
+  "seoTitle": "Post-Quantum Notary: Signed Receipts & Proof of Content",
+  "seoDescription": "Notarize web pages, files and datasets with post-quantum ML-DSA + SLH-DSA signed receipts. One receipt per run, Merkle proof per item, offline verify.",
+  "defaultRunOptions": {
+   "build": "latest",
+   "timeoutSecs": 3600,
+   "memoryMbytes": 512
+  },
+  "exampleRunInput": {
+   "body": "{\n  \"urls\": [\n    \"https://www.iana.org/help/example-domains\",\n    \"https://www.rfc-editor.org/rfc/rfc9162.txt\"\n  ],\n  \"texts\": [\n    \"Contract v3 approved by both parties on 2026-12-07\"\n  ],\n  \"hashAlgorithm\": \"sha256\",\n  \"context\": \"example run\"\n}",
+   "contentType": "application/json; charset=utf-8"
+  }
+ },
+ "pricingInfos": [
+  {
+   "pricingModel": "PAY_PER_EVENT",
+   "pricingPerEvent": {
+    "actorChargeEvents": {
+     "item-notarized": {
+      "eventTitle": "Item notarized",
+      "eventDescription": "One item (page, file, text, digest or dataset item) hashed and covered by the signed receipt, with its Merkle inclusion proof. Error rows are free.",
+      "isPrimaryEvent": true,
+      "eventTieredPricingUsd": {
+       "FREE": {
+        "tieredEventPriceUsd": 0.0015
+       },
+       "BRONZE": {
+        "tieredEventPriceUsd": 0.0015
+       },
+       "SILVER": {
+        "tieredEventPriceUsd": 0.00135
+       },
+       "GOLD": {
+        "tieredEventPriceUsd": 0.0012
+       },
+       "PLATINUM": {
+        "tieredEventPriceUsd": 0.0012
+       },
+       "DIAMOND": {
+        "tieredEventPriceUsd": 0.0012
+       }
+      }
+     },
+     "receipt-signed": {
+      "eventTitle": "Receipt signed",
+      "eventDescription": "One post-quantum receipt signed with ML-DSA-87 and SLH-DSA-SHAKE-256f: once per run, or once per item in per-item mode.",
+      "eventTieredPricingUsd": {
+       "FREE": {
+        "tieredEventPriceUsd": 0.01
+       },
+       "BRONZE": {
+        "tieredEventPriceUsd": 0.01
+       },
+       "SILVER": {
+        "tieredEventPriceUsd": 0.009
+       },
+       "GOLD": {
+        "tieredEventPriceUsd": 0.008
+       },
+       "PLATINUM": {
+        "tieredEventPriceUsd": 0.008
+       },
+       "DIAMOND": {
+        "tieredEventPriceUsd": 0.008
+       }
+      }
+     },
+     "apify-actor-start": {
+      "eventTitle": "Actor Start",
+      "eventDescription": "Charged when the Actor starts running. Number of events charged depends on Actor memory (one event per GB, minimum one event).",
+      "eventPriceUsd": 5e-05
+     }
+    }
+   }
+  }
+ ]
+}

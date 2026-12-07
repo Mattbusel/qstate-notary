@@ -1,0 +1,25 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "com.tensorust/qstate-notary",
+  "title": "qstate post-quantum notary",
+  "description": "Post-quantum notary: ML-DSA-87 + SLH-DSA-SHAKE-256f receipts for any hash, x402 pay per call",
+  "websiteUrl": "https://qstate.tensorust.com/",
+  "repository": {
+    "url": "https://github.com/Mattbusel/qstate-notary",
+    "source": "github"
+  },
+  "version": "0.1.0",
+  "icons": [
+    {
+      "src": "https://tensorust.com/img/v2/mascot-512.png",
+      "mimeType": "image/png",
+      "sizes": ["512x512"]
+    }
+  ],
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://qstate.tensorust.com/api/mcp"
+    }
+  ]
+}

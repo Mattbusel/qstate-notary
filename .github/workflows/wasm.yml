@@ -1,0 +1,38 @@
+name: wasm
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - name: wasm-bindgen CLI (must match the wasm-bindgen crate version)
+        run: cargo install wasm-bindgen-cli --version 0.2.129 --locked
+      - name: Native tests (qstate sign/verify through the exported API)
+        run: cargo test --release --manifest-path wasm/Cargo.toml
+      - name: Build WASM
+        run: cargo build --release --target wasm32-unknown-unknown --manifest-path wasm/Cargo.toml
+      - name: Bindings
+        run: wasm-bindgen --target web --out-dir core/pkg wasm/target/wasm32-unknown-unknown/release/qstate_notary_wasm.wasm
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Smoke test (notarize, batch, verify, tamper)
+        run: node scripts/smoke.mjs
+      - name: Offline verifier (Rust, qstate crate) against the WASM-made receipts
+        run: |
+          cargo build --release --manifest-path verify/Cargo.toml
+          V=verify/target/release/qstate-notary-verify
+          $V fixtures/pk.hex fixtures/single.json --hash "$(node -e "console.log(require('./fixtures/single.json').hash)")"
+          $V fixtures/pk.hex fixtures/batch.json --item fixtures/item.json
+          if $V fixtures/pk.hex fixtures/tampered.json; then echo "tampered receipt verified"; exit 1; fi
+          if $V fixtures/pk.hex fixtures/batch.json --item fixtures/item-wrong.json; then echo "wrong index verified"; exit 1; fi
+          echo "offline verifier OK"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: qstate-notary-wasm
+          path: core/pkg
