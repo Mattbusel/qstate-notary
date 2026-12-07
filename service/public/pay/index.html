@@ -36,6 +36,7 @@
 
 <h2>Plugins</h2>
 <ul>
+  <li>BTCPay Server: the <a href="#btcpay">Tensorust Pay plugin</a> (customers pay with other coins, the invoice receives bitcoin).</li>
   <li>Any store: the API below, or the payment link from <code>POST /api/pay/invoice</code>.</li>
 </ul>
 
@@ -63,6 +64,15 @@
 <h2>Webhook</h2>
 <p>When an invoice is paid, the service POSTs <code>{"type":"invoice.paid","created":…,"invoice":{…}}</code> to <code>webhook_url</code> with the header <code>X-Tensorust-Signature: t=&lt;unix seconds&gt;,v1=&lt;hex&gt;</code>, where <code>v1 = HMAC-SHA256(webhook_secret, t + "." + raw body)</code>. It retries on later status checks until it gets a 2xx. Verify the signature, then check that the invoice id matches the one you stored for the order. Poll <code>GET /api/pay/invoice</code> as a backup.</p>
 <p>Webhooks are sent as soon as a payment is seen by a status check (the payment page polls every few seconds, and stores can poll too); an hourly sweep re-checks the rest and retries failed deliveries, up to 20 times.</p>
+
+<h2 id="btcpay">BTCPay Server plugin</h2>
+<p>For stores that already take bitcoin with BTCPay Server. The checkout gets an <b>Other coins</b> payment method: the customer picks USDT, USDC, ETH, SOL, BNB or TRX on Ethereum, Base, Arbitrum, Optimism, Polygon, BNB Chain, Avalanche, Solana or Tron, and gets a single-use address for the exact amount. Relay converts the payment and sends bitcoin to the invoice's own on-chain address, so BTCPay Server settles the invoice as an ordinary bitcoin payment. No API key is needed.</p>
+<ol>
+  <li>Install: in BTCPay Server, <b>Manage Plugins</b>, then upload the <code>.btcpay</code> package (<a href="https://plugin-builder.btcpayserver.org/public/plugins/tensorust-pay">Plugin Builder page</a>, <a href="https://btcpaypluginbuilder.blob.core.windows.net/artifacts/tensorust-pay/0/BTCPayServer.Plugins.TensorustPay.btcpay">download</a>), and restart. Requires BTCPay Server 2.4 or later. Source: <a href="https://github.com/tensorust-ai/btcpayserver-tensorust-pay">github.com/tensorust-ai/btcpayserver-tensorust-pay</a>.</li>
+  <li>Configure: store, <b>Plugins</b>, <b>Tensorust Pay</b>: enable it and choose the coins to offer (all by default), as one button or one payment method per coin. On-chain bitcoin must be enabled for the store.</li>
+  <li>Set the invoice expiration to 30 minutes or more: conversions take about a minute for stablecoins and a few minutes otherwise.</li>
+</ol>
+<p>The 0.85% fee is included in the amount the customer is shown, with network costs; the invoice receives the full bitcoin amount. A wrong amount is refunded to the customer (to the sending address, or to the refund address the customer enters; Tron payments need one).</p>
 
 <h2>Register a store</h2>
 <p>For plugins that ask for an API key and a webhook secret (Hyperswitch, Invoice Ninja). The payout address is screened against the OFAC SDN list.</p>
