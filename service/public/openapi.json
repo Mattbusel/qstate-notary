@@ -3,7 +3,7 @@
  "info": {
   "title": "qstate notary",
   "version": "0.1.0",
-  "description": "Post-quantum notary receipts (qstate hybrid ML-DSA-87 + SLH-DSA-SHAKE-256f). Paid calls use x402 (USDC on Base).",
+  "description": "Post-quantum notary receipts (qstate hybrid ML-DSA-87 + SLH-DSA-SHAKE-256f). Paid calls use x402 (USDC on Base). Also qstate swap: non-custodial, policy-gated swap quotes for agents with a 0.85% integrator fee.",
   "contact": {
    "name": "Tensorust LLC",
    "email": "mattbusel@tensorust.com",
@@ -247,6 +247,199 @@
      }
     },
     "security": []
+   }
+  },
+  "/api/swap": {
+   "get": {
+    "summary": "qstate swap service info",
+    "description": "Fee (0.85%) and its basis, every aggregator source with its fee mechanism and recipient, chains, policy rules. Free.",
+    "security": [],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/swap/quote": {
+   "post": {
+    "summary": "Swap quote + unsigned transaction",
+    "description": "Body {chain, sell_token, buy_token, sell_amount (base units), taker, dest_chain?, recipient?, slippage_bps?, source?, policy_id?, approval?, approvals?}. Returns the quote with the Tensorust integrator fee itemised and an unsigned transaction (or CoW EIP-712 order, or deposit address). With a policy_id whose rules the swap breaks: 403, transaction null, approval.message for t-of-n hybrid ML-DSA-87 + SLH-DSA approvers. ?dry=1 prices only. Free to call; the 0.85% fee is paid inside the swap.",
+    "security": [],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Spending policy needs approvals; no transaction"
+     },
+     "451": {
+      "description": "An address in the request is on the OFAC SDN list; nothing is prepared"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/swap/policy": {
+   "post": {
+    "summary": "Register a spending policy",
+    "description": "Body {policy: {approvers: [qstate hybrid public keys hex], threshold, limits: {per_swap_usd, daily_usd}, chains?, tokens?, takers?, supersedes?}, signatures?}. Without signatures returns policy_id and the message every approver signs. Free.",
+    "security": [],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     },
+     "451": {
+      "description": "An address in the request is on the OFAC SDN list; nothing is prepared"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       }
+      }
+     }
+    }
+   },
+   "get": {
+    "summary": "Read a spending policy",
+    "description": "?id=<policy_id>. Free.",
+    "security": [],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ]
+   }
+  },
+  "/api/swap/receipt": {
+   "post": {
+    "summary": "Post-quantum receipt for an executed swap",
+    "description": "Body {chain, quote_id?, tx_hash | signature | order_uid}. Reads the executed swap from the chain and returns a qstate notary receipt over the record. Free.",
+    "security": [],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/swap/cow-order": {
+   "post": {
+    "summary": "Submit a signed CoW order",
+    "description": "Body {chain, order, signature, from, app_data?, quote_id?, quote_id_cow?}. Free.",
+    "security": [],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     },
+     "451": {
+      "description": "An address in the request is on the OFAC SDN list; nothing is prepared"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/swap/sanctions": {
+   "get": {
+    "summary": "OFAC SDN list version used for screening",
+    "description": "Every swap quote, policy, CoW order and Zora deploy screens wallet addresses against OFAC's SDN list (Digital Currency Address entries) and answers 451 for a listed address. Free.",
+    "security": [],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     }
+    }
    }
   }
  },

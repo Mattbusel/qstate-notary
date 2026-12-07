@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>qstate notary: post-quantum receipts over x402 and MCP</title>
+<title>qstate notary and swap: post-quantum receipts and policy-gated swaps for agents</title>
 <meta name="description" content="Post-quantum notary API: hybrid ML-DSA-87 + SLH-DSA-SHAKE-256f receipts for any digest, $0.01 per call in USDC on Base over x402, remote MCP server, free verification.">
 <link rel="alternate" type="text/plain" href="/llms.txt" title="llms.txt">
 <style>
@@ -33,7 +33,54 @@
 <h1>qstate notary</h1>
 <p class="lede">Post-quantum receipts for any digest. Send a hash, get back a receipt signed with <strong>ML-DSA-87</strong> (FIPS 204, lattice) <strong>and</strong> <strong>SLH-DSA-SHAKE-256f</strong> (FIPS 205, hash-based). A receipt is valid only if both signatures verify. Agents pay per call in USDC on Base over <a href="https://x402.org">x402</a>; no account, no API key.</p>
 
-<p>Built on <a href="https://github.com/Mattbusel/qstate">qstate</a> (<a href="https://crates.io/crates/qstate">crates.io</a>, MIT), compiled to WebAssembly. Source of this service: <a href="https://github.com/Mattbusel/qstate-notary">github.com/Mattbusel/qstate-notary</a>. Operated by Tensorust LLC.</p>
+<p class="note">New: <a href="#swap"><strong>qstate swap</strong></a>, non-custodial swap quotes for agents with post-quantum spending policies (below).</p>
+
+<p>Built on <a href="https://github.com/Mattbusel/qstate">qstate</a> (<a href="https://crates.io/crates/qstate">crates.io</a>, MIT), compiled to WebAssembly: hybrid ML-DSA (FIPS 204) + SLH-DSA (FIPS 205) signatures in 51 suites, checked against NIST ACVP test vectors and fuzzed in CI. Source of this service: <a href="https://github.com/Mattbusel/qstate-notary">github.com/Mattbusel/qstate-notary</a>. Operated by Tensorust LLC.</p>
+
+<h2 id="swap">qstate swap: policy-gated swaps for agents</h2>
+<p>Best-price swap quotes with an <strong>unsigned transaction for your own wallet</strong> on Ethereum, Base, Arbitrum, OP, Polygon, BNB Chain, Avalanche, Linea and Solana, plus cross-chain routes including native BTC. The service never holds funds or keys. Attach a <strong>spending policy</strong> and any swap over its per-swap or daily USD limit, or outside its chains, tokens or wallets, comes back with <strong>no transaction</strong> until t-of-n approvers sign that exact swap with hybrid ML-DSA-87 + SLH-DSA keys. Every executed swap can get a post-quantum notary receipt.</p>
+<table>
+<tr><th>Endpoint</th><th>What it does</th></tr>
+<tr><td><code>POST /api/swap/quote</code></td><td>Quote + unsigned transaction (or CoW EIP-712 order, or deposit address). <code>?dry=1</code> prices only.</td></tr>
+<tr><td><code>POST /api/swap/policy</code></td><td>Register a policy: approvers (qstate public keys), threshold, <code>limits {per_swap_usd, daily_usd}</code>, chains, tokens, takers.</td></tr>
+<tr><td><code>POST /api/swap/receipt</code></td><td>Post-quantum notary receipt for an executed swap (EVM tx hash, Solana signature or CoW order uid). Free.</td></tr>
+<tr><td><code>POST /api/swap/cow-order</code></td><td>Submit a taker-signed CoW order.</td></tr>
+<tr><td><code>POST /api/swap/zora-coin</code></td><td>Unsigned Zora coin deploy on Base with Tensorust as platform referrer (Zora pays referrers a share of the coin's trading fees).</td></tr>
+<tr><td><code>GET /api/swap</code></td><td>Fee, sources, recipients, chains (JSON).</td></tr>
+<tr><td>MCP</td><td><code>swap_quote</code>, <code>swap_policy_create</code>, <code>swap_policy_get</code>, <code>swap_cow_order</code>, <code>swap_receipt</code>, <code>zora_create_coin</code>, <code>swap_info</code> on <code>/api/mcp</code>.</td></tr>
+</table>
+<h3 id="swap-fee">Fee</h3>
+<p>Quotes compare sources and return the best net output for you after every fee. Tensorust charges <strong>0.85%</strong> of each swap, the going rate for in-wallet and agent swaps (MetaMask 0.875%, Phantom 0.85% on select pairs, Zerion 0.8%, Solana trading bots about 1%). It is set through each aggregator's own integrator-fee parameter, already deducted from the quoted output, and itemised in every quote (<code>fee.amount</code>, <code>fee.recipient</code>, <code>fee.collected_by</code>). CoW Protocol orders carry 0.85% too (CoW's cap is 1%).</p>
+<table>
+<tr><th>Source</th><th>Routes</th><th>How the fee is paid</th></tr>
+<tr><td>KyberSwap</td><td>EVM same-chain</td><td>In the swap transaction, to the fee receiver; KyberSwap takes no share.</td></tr>
+<tr><td>0x Swap API</td><td>EVM same-chain</td><td><code>swapFeeBps</code> in the swap transaction. 0x adds its own 0.15% on select pairs (shown in the quote's <code>fee.note</code>).</td></tr>
+<tr><td>Velora (ParaSwap)</td><td>EVM same-chain</td><td>Credited in Velora's FeeClaimer (85% to us, 15% to Velora).</td></tr>
+<tr><td>CoW Protocol</td><td>EVM intent orders</td><td><code>appData.partnerFee</code>; CoW pays weekly (keeps 25%).</td></tr>
+<tr><td>Jupiter (/build)</td><td>Solana</td><td><code>platformFeeBps</code> into a Tensorust token account; Jupiter takes no fee on /build.</td></tr>
+<tr><td>Relay, LI.FI, deBridge, NEAR Intents, THORChain</td><td>Cross-chain (incl. BTC)</td><td>Each one's app / integrator / affiliate fee parameter. LI.FI adds its own 0.25%; NEAR Intents 1Click adds 0.25% for integrators without a partner key; deBridge adds a fixed protocol fee in the native coin. All are inside the quoted output.</td></tr>
+</table>
+<p>Shareable KyberSwap link carrying the same fee: <a href="https://kyberswap.com/partner-swap?chainId=8453&amp;inputCurrency=ETH&amp;outputCurrency=0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913&amp;clientId=tensorust-qstate&amp;feeReceiver=0x5f2dAbA9EA8B95d86195412A24F3Ab0168791696&amp;feeAmount=85&amp;isInBps=1&amp;chargeFeeBy=currency_in">swap ETH to USDC on Base</a>.</p>
+<h3 id="swap-sanctions">Sanctions screening</h3>
+<p>Tensorust LLC is a US company. Every swap quote, policy, CoW order and Zora deploy, over REST and MCP, screens the taker, the recipient or receiver, the policy's wallets and the coin creator against the <a href="https://sanctionslistservice.ofac.treas.gov/">OFAC SDN list</a>: the "Digital Currency Address" entries of Treasury's SDN.XML, refreshed daily, plus <a href="https://go.chainalysis.com/chainalysis-oracle-docs.html">Chainalysis' free sanctions oracle</a> for EVM addresses. A listed address gets <code>HTTP 451</code> ("address is sanctioned") and nothing is prepared or recorded; the only thing logged is the address and the list version. The list version in use: <a href="/api/swap/sanctions"><code>GET /api/swap/sanctions</code></a>.</p>
+<h3 id="swap-policy">Spending policy in three calls</h3>
+<pre>node scripts/qswap-approver.mjs keygen a1.seed      # x3: prints public_key + fingerprint (seed stays local)
+POST /api/swap/policy {"policy": {"approvers": [pk1, pk2, pk3], "threshold": 2,
+  "limits": {"per_swap_usd": 500, "daily_usd": 2000}, "chains": ["base", "solana"]}}
+  -> {policy_id, message}; each approver signs message; POST again with signatures
+POST /api/swap/quote {"chain": "base", "sell_token": "native", "buy_token": "0x8335...2913",
+  "sell_amount": "1000000000000000000", "taker": "0x...", "policy_id": "..."}
+  -> over the limit: 403, transaction null, approval.message to sign
+  -> repeat with approval {expires, nonce} + approvals [{fingerprint, signature}] x2: 200 with the transaction</pre>
+<h3 id="swap-terms">Terms for swap users</h3>
+<ul>
+<li>Swaps are executed by third-party protocols (0x, KyberSwap, Velora, CoW Protocol, Jupiter, Relay, LI.FI, deBridge, NEAR Intents (Intents Technology), THORChain, Zora). They are irreversible and subject to network fees, slippage, bridging and cross-chain transfer risk and other on-chain risks. You assume all risks of wallet security, blockchain technology and digital-asset transactions.</li>
+<li>Neither Tensorust nor any of those providers guarantees pricing, execution or uptime. Quotes are estimates until your transaction settles.</li>
+<li>You release those providers, their affiliates and their officers, directors, employees, contractors and agents from all liability arising from your use of this service; they give no warranties (express, implied or statutory); you have no direct contractual relationship with, or rights against, them; and Tensorust makes no representation, warranty or commitment on their behalf.</li>
+<li>You may not use this service if you are a sanctioned person, or are located, organised, incorporated or ordinarily resident in a comprehensively sanctioned jurisdiction, or act for the benefit of one. Transactions must come from your own unmasked wallet address, not a mixer, tumbler or intermediary wallet.</li>
+<li>Tensorust may add terms that these providers reasonably require. Contact <a href="mailto:mattbusel@tensorust.com">mattbusel@tensorust.com</a>.</li>
+</ul>
+<p>The gate controls what this service releases. To make it binding, pair it with a wallet or co-signer that only signs transactions released here (each approved release carries a notary-signed decision receipt).</p>
 
 <h2 id="why">Why a hybrid of two standards</h2>
 <p>A conventional notary signature (RSA, ECDSA, Ed25519) becomes forgeable once a large enough quantum computer exists, and a receipt is only useful if it stays unforgeable for as long as you keep the document. This notary signs every receipt twice, with the two NIST post-quantum signature standards that rest on different mathematics, at their highest security level. Forging a receipt needs both broken. If you are happy with an ECDSA timestamp, this is not for you.</p>
@@ -105,7 +152,7 @@ assert!(qstate::verify(&amp;pk, receipt.message.as_bytes(), b"tensorust.qstate-n
 <h2 id="limits">What this is and is not</h2>
 <ul>
 <li><code>time</code> is the notary's clock (UTC) at signing, attested by the signature. It is not an RFC 3161 timestamp token and not a blockchain anchor.</li>
-<li>qstate is experimental research software and has not been audited. The RustCrypto <code>ml-dsa</code> and <code>slh-dsa</code> crates it builds on state they have not been independently audited either. Both halves of the key derive from one seed through SHAKE256 (see qstate's <code>hybrid</code> module docs for exactly what the combination claims).</li>
+<li>qstate implements FIPS 204 ML-DSA and FIPS 205 SLH-DSA through the RustCrypto <code>ml-dsa</code> and <code>slh-dsa</code> crates, is checked against NIST ACVP test vectors and is fuzzed in CI; test and benchmark reports are in its repository. Both halves of the key derive from one seed through SHAKE256 (see qstate's <code>hybrid</code> module docs for exactly what the combination claims).</li>
 <li>The notary signs what you send. It proves that a digest existed and was presented at that time with that context, not who created the underlying data.</li>
 </ul>
 

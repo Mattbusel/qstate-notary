@@ -6,11 +6,17 @@ import { createHash } from "node:crypto";
 import { CORS, discovery, mcpPayment, mcpQuote, mcpPaid, payInfo } from "../lib/x402.js";
 import { key, BASE, PRICE } from "../lib/service.js";
 import * as n from "../lib/notary.mjs";
+import { quoteSwap, serviceInfo } from "../lib/swap/quote.js";
+import { getPolicy, registerPolicy } from "../lib/swap/policy.js";
+import { submitCowOrder, swapReceipt } from "../lib/swap/receipt.js";
+import { zoraCreateCoin } from "../lib/swap/zora.js";
+import { SwapError } from "../lib/swap/util.js";
+import { CHAINS, FEE_BPS } from "../lib/swap/config.js";
 
 const MCP_URL = `${BASE}/api/mcp`;
 const VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
-const SERVER = { name: "qstate-notary", title: "qstate post-quantum notary (Tensorust)", version: "0.1.0", websiteUrl: `${BASE}/` };
-const INSTRUCTIONS = "Post-quantum notary built on the open-source qstate crate. notarize_hash signs a digest of your data together with the notary's UTC time and your context string, using ML-DSA-87 (FIPS 204) AND SLH-DSA-SHAKE-256f (FIPS 205); a receipt is valid only if both signatures verify. notarize_batch covers up to 1,000 digests with one signature over an RFC 9162 Merkle root plus an inclusion proof per digest. Both are paid per call in USDC on Base over x402 ($0.01 and $0.10). verify_receipt, verify_signature, get_public_key and sha256_text are free. Keep the full receipt JSON: it is the proof. qstate is experimental research software and has not been audited.";
+const SERVER = { name: "qstate-notary", title: "qstate post-quantum notary and swap (Tensorust)", version: "0.2.0", websiteUrl: `${BASE}/` };
+const INSTRUCTIONS = "Tensorust qstate tools. (1) Post-quantum notary: notarize_hash signs a digest with the notary's UTC time and your context using ML-DSA-87 (FIPS 204) AND SLH-DSA-SHAKE-256f (FIPS 205); a receipt is valid only if both verify. notarize_batch covers up to 1,000 digests with one signature over an RFC 9162 Merkle root. Paid per call in USDC on Base over x402 ($0.01 / $0.10); verify_receipt, verify_signature, get_public_key, sha256_text are free. (2) qstate swap: swap_quote returns a quote and an unsigned transaction (EVM chains, Solana, cross-chain incl. BTC) from 0x, KyberSwap, Velora, CoW, Jupiter, Relay, LI.FI, deBridge, NEAR Intents or THORChain, best net price first; your own wallet signs it, funds never leave your custody. Tensorust's 0.85% integrator fee is set through each aggregator's fee parameter and shown in every quote. Attach a spending policy (swap_policy_create) and any swap over its per-swap or daily USD limit, or outside its chains/tokens/wallets, returns no transaction until t-of-n approvers sign the exact swap with hybrid ML-DSA-87 + SLH-DSA keys. swap_receipt issues a free post-quantum notary receipt for an executed swap. Built on the open-source qstate crate: hybrid ML-DSA + SLH-DSA, 51 suites, checked against NIST ACVP vectors, fuzzed in CI.";
 
 const RO = { readOnlyHint: true, destructiveHint: false, openWorldHint: false, idempotentHint: true };
 const HASH_PROPS = {
@@ -40,6 +46,46 @@ const TOOLS = [
     description: "SHA-256 (hex) of a UTF-8 string, to notarize text without hashing it yourself. The text is hashed and discarded, never stored. For files, hash locally and send only the digest. Free.",
     inputSchema: { type: "object", properties: { text: { type: "string", maxLength: 1000000 } }, required: ["text"] } },
 ];
+
+const CHAIN_ENUM = Object.keys(CHAINS);
+const SWAP_PROPS = {
+  chain: { type: "string", enum: CHAIN_ENUM, description: "Chain the taker sells on" },
+  sell_token: { type: "string", description: "Token address (EVM 0x..., Solana mint) or \"native\" / \"SOL\" / \"BTC\"" },
+  buy_token: { type: "string", description: "Token to receive (on dest_chain if set)" },
+  sell_amount: { type: "string", description: "Integer amount in the sell token's base units (1000000 = 1 USDC)" },
+  taker: { type: "string", description: "The wallet that signs and pays (the quote is built for it)" },
+  dest_chain: { type: "string", enum: CHAIN_ENUM, description: "Optional: destination chain for a cross-chain swap" },
+  recipient: { type: "string", description: "Optional receiver (required when the destination chain uses another address format)" },
+  slippage_bps: { type: "integer", minimum: 1, maximum: 1000, description: "Default 50" },
+  source: { type: "string", enum: ["best", "0x", "kyberswap", "velora", "cow", "jupiter", "relay", "lifi", "debridge", "near-intents", "thorchain"], description: "Default best: compares the transaction-returning sources for the route and builds the best net output" },
+  policy_id: { type: "string", description: "Optional spending policy to enforce (from swap_policy_create)" },
+  approval: { type: "object", description: "{expires, nonce} from the approval request", properties: { expires: { type: "string" }, nonce: { type: "string" } } },
+  approvals: { type: "array", description: "[{fingerprint, signature}] hybrid signatures over approval.message", items: { type: "object", properties: { fingerprint: { type: "string" }, signature: { type: "string" } } } },
+  dry: { type: "boolean", description: "Price only: no transaction, nothing recorded" },
+};
+TOOLS.push(
+  { name: "swap_quote", title: "Swap quote + unsigned transaction (policy-gated)", annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true, idempotentHint: false },
+    description: `Best-price swap quote with an unsigned transaction for the taker's own wallet (EVM chains, Solana, cross-chain incl. native BTC). Includes Tensorust's ${(FEE_BPS / 100).toFixed(2)}% integrator fee, set through the aggregator's own fee parameter and itemised in the result (fee.amount, fee.recipient, fee.collected_by). With policy_id, a swap that breaks the policy returns no transaction, only an approval request: t-of-n approvers sign approval.message with hybrid ML-DSA-87 + SLH-DSA keys, then call again with approval {expires, nonce} and approvals. Never moves funds itself.`,
+    inputSchema: { type: "object", properties: SWAP_PROPS, required: ["chain", "sell_token", "buy_token", "sell_amount", "taker"] } },
+  { name: "swap_policy_create", title: "Create a post-quantum spending policy", annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false, idempotentHint: true },
+    description: "Register a spending policy: approvers (1-10 qstate hybrid public keys, hex), threshold t, limits {per_swap_usd, daily_usd}, optional chains, tokens {chain: [addresses]}, takers, supersedes. Call without signatures to get policy_id and the message every approver must sign (proof each key is held); call again with signatures [{fingerprint, signature}]. Replacing a policy needs t-of-n signatures from the old policy's approvers too.",
+    inputSchema: { type: "object", properties: { policy: { type: "object", properties: { label: { type: "string" }, approvers: { type: "array", items: { type: "string" } }, threshold: { type: "integer" }, limits: { type: "object", properties: { per_swap_usd: { type: "number" }, daily_usd: { type: "number" } } }, chains: { type: "array", items: { type: "string" } }, tokens: { type: "object" }, takers: { type: "array", items: { type: "string" } }, supersedes: { type: "string" } }, required: ["approvers"] }, signatures: { type: "array", items: { type: "object", properties: { fingerprint: { type: "string" }, signature: { type: "string" } } } } }, required: ["policy"] } },
+  { name: "swap_policy_get", title: "Read a spending policy", annotations: RO,
+    description: "A policy's approvers (fingerprints and suites), threshold, limits, allow-lists and the USD released today under it.",
+    inputSchema: { type: "object", properties: { policy_id: { type: "string" } }, required: ["policy_id"] } },
+  { name: "swap_cow_order", title: "Submit a signed CoW order", annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true, idempotentHint: false },
+    description: "Submit a CoW Protocol order (from swap_quote with source cow) that the taker signed with eth_signTypedData_v4. Checks the signature recovers the taker and that app_data carries the Tensorust partner fee, then posts it to the CoW order book.",
+    inputSchema: { type: "object", properties: { chain: { type: "string", enum: CHAIN_ENUM }, order: { type: "object", description: "order.typed_data.message from the quote" }, signature: { type: "string" }, from: { type: "string" }, app_data: { type: "string", description: "order.app_data from the quote" }, quote_id: { type: "string" }, quote_id_cow: { type: "integer", description: "order.quote_id from the quote" } }, required: ["chain", "order", "signature", "from"] } },
+  { name: "swap_receipt", title: "Post-quantum receipt for an executed swap", annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true, idempotentHint: true },
+    description: "After the swap executes: reads the transaction (EVM tx_hash, Solana signature or CoW order_uid) from the chain, matches it to the released quote, lists the fee transfers, and returns a qstate notary receipt (ML-DSA-87 + SLH-DSA-SHAKE-256f) over that record. Free.",
+    inputSchema: { type: "object", properties: { chain: { type: "string", enum: CHAIN_ENUM }, quote_id: { type: "string" }, tx_hash: { type: "string" }, signature: { type: "string" }, order_uid: { type: "string" } }, required: ["chain"] } },
+  { name: "zora_create_coin", title: "Create a Zora coin (Base)", annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true, idempotentHint: false },
+    description: "Unsigned deploy transaction for a new Zora coin on Base (the creator's wallet signs it). Tensorust is set as platform referrer, so Zora's protocol pays Tensorust the platform-referrer share of the coin's trading fees (disclosed in the result).",
+    inputSchema: { type: "object", properties: { creator: { type: "string" }, name: { type: "string" }, symbol: { type: "string" }, metadata_uri: { type: "string", description: "ipfs:// or https:// URI of the coin metadata JSON" }, currency: { type: "string", enum: ["ZORA", "ETH", "CREATOR_COIN", "CREATOR_COIN_OR_ZORA"] }, payout_recipient: { type: "string" } }, required: ["creator", "name", "symbol", "metadata_uri"] } },
+  { name: "swap_info", title: "qstate swap: fee, sources, chains", annotations: RO,
+    description: "The swap service's fee and its basis, every aggregator source with its fee mechanism and recipient, supported chains and the policy rules. Free.",
+    inputSchema: { type: "object", properties: {} } },
+);
 
 const toolTerms = (tool) => (async () => {
   const isBatch = tool === "notarize_batch";
@@ -82,6 +128,23 @@ async function callTool(name, args, params, req) {
     case "verify_signature": {
       const r = n.verifySignature(args);
       return { content: [text(JSON.stringify(r))], structuredContent: r };
+    }
+    case "swap_info": { const r = serviceInfo(); return { content: [text(JSON.stringify(r))], structuredContent: r }; }
+    case "swap_quote": case "swap_policy_create": case "swap_policy_get": case "swap_cow_order": case "swap_receipt": case "zora_create_coin": {
+      let r;
+      try {
+        if (name === "swap_quote") r = await quoteSwap(args, { dry: args.dry === true });
+        else if (name === "swap_policy_create") r = await registerPolicy(args);
+        else if (name === "swap_policy_get") r = { status: 200, body: await getPolicy(args.policy_id) };
+        else if (name === "swap_cow_order") r = await submitCowOrder(args);
+        else if (name === "zora_create_coin") r = await zoraCreateCoin(args);
+        else r = await swapReceipt(args);
+      } catch (e) {
+        if (e instanceof SwapError) return fail(e.message);
+        throw e;
+      }
+      const isErr = r.status >= 400 && !(name === "swap_quote" && r.status === 403);
+      return { ...(isErr ? { isError: true } : {}), content: [text(JSON.stringify(r.body))], structuredContent: r.body };
     }
     case "notarize_hash":
     case "notarize_batch": {

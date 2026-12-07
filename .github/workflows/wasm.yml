@@ -23,6 +23,8 @@ jobs:
           node-version: 22
       - name: Smoke test (notarize, batch, verify, tamper)
         run: node scripts/smoke.mjs
+      - name: qstate swap unit tests (OFAC SDN address screening)
+        run: node --test service/test/*.test.mjs
       - name: Offline verifier (Rust, qstate crate) against the WASM-made receipts
         run: |
           cargo build --release --manifest-path verify/Cargo.toml

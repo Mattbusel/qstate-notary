@@ -1,13 +1,37 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "functions": {
-    "api/**/*.js": { "maxDuration": 60, "memory": 1024, "includeFiles": "lib/**" }
+    "api/**/*.js": {
+      "maxDuration": 60,
+      "memory": 1024,
+      "includeFiles": "lib/**"
+    }
   },
   "rewrites": [
-    { "source": "/mcp", "destination": "/api/mcp" },
-    { "source": "/.well-known/qstate-notary-key", "destination": "/api/key" }
+    {
+      "source": "/mcp",
+      "destination": "/api/mcp"
+    },
+    {
+      "source": "/.well-known/qstate-notary-key",
+      "destination": "/api/key"
+    }
   ],
   "headers": [
-    { "source": "/(.*)", "headers": [ { "key": "X-Content-Type-Options", "value": "nosniff" } ] }
+    {
+      "source": "/(.*)",
+      "headers": [
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        }
+      ]
+    }
+  ],
+  "crons": [
+    {
+      "path": "/api/swap/sanctions?refresh=1",
+      "schedule": "17 6 * * *"
+    }
   ]
 }
