@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import {
   ASSETS, SENDER_REFUND, assetOf, checkUrl, decimalUnits, fiatToUsdMicros, formatUnits, isInvoiceId, newInvoiceId, parseInvoice,
   paymentUri, payoutUnits, publicInvoice, refundFor, signWebhook, verifyWebhook, webhookEvent,
-  apiKeyHash, bearerKey, isStoreId, newApiKey, newStoreId, newWebhookSecret, parseStore, publicStore,
+  apiKeyHash, bearerKey, isPrivateHost, isStoreId, newApiKey, newStoreId, newWebhookSecret, parseStore, publicStore,
 } from "../lib/pay/core.js";
 import { CHAINS, FEE_BPS } from "../lib/swap/config.js";
 
@@ -151,4 +151,17 @@ test("invoices for a store: payout, webhook URL, name and partner default to the
   assert.equal(q.partner, "invoiceninja");
   assert.equal(parseInvoice({ amount: "10", ...base }).store_id, null);
   assert.equal(publicInvoice({ id: "inv_x", status: "open", store_id: "st_abc", payout_asset: "usdc-base", payout_amount: "1", expires_at: new Date(), created_at: new Date() }).store, "st_abc");
+});
+
+test("private hosts: webhook URLs are dropped with a warning, return and cancel links are kept", () => {
+  const p = parseInvoice({ ...base, webhook_url: "http://localhost:8080/webhooks/merchant_1/mca_1", webhook_secret: "x".repeat(32), return_url: "http://localhost:8080/payments/pay_1/redirect", cancel_url: "http://127.0.0.1:3000/cart" });
+  assert.equal(p.webhook_url, null);
+  assert.match(p.warnings[0], /not reachable from the internet/);
+  assert.equal(p.return_url, "http://localhost:8080/payments/pay_1/redirect");
+  assert.equal(p.cancel_url, "http://127.0.0.1:3000/cart");
+  assert.deepEqual(parseInvoice({ ...base, webhook_url: "https://shop.example/hook", webhook_secret: "x".repeat(32) }).warnings, []);
+  assert.equal(parseInvoice({ ...base, webhook_url: "http://localhost/h", webhook_secret: "x".repeat(32) }, { allowPrivate: true }).webhook_url, "http://localhost/h");
+  assert.throws(() => parseInvoice({ ...base, webhook_url: "ftp://shop.example/h", webhook_secret: "x".repeat(32) }), /http/);
+  for (const h of ["localhost", "10.1.2.3", "192.168.0.1", "[::1]", "intranet", "172.16.0.1"]) assert.ok(isPrivateHost(h), h);
+  for (const h of ["shop.example", "8.8.8.8", "172.32.0.1"]) assert.ok(!isPrivateHost(h), h);
 });

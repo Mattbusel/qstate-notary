@@ -81,10 +81,15 @@ export function checkUrl(v, field, { allowPrivate = false } = {}) {
   if (!/^https?:$/.test(u.protocol)) throw new SwapError(`${field} must be an http(s) URL`);
   if (u.username || u.password) throw new SwapError(`${field} must not contain credentials`);
   const h = u.hostname.toLowerCase().replace(/^\[|\]$/g, "");
-  const priv = h === "localhost" || h.endsWith(".localhost") || h.endsWith(".local") || h.endsWith(".internal") || h === "0.0.0.0" || h === "::1" ||
-    /^127\./.test(h) || /^10\./.test(h) || /^192\.168\./.test(h) || /^169\.254\./.test(h) || /^172\.(1[6-9]|2\d|3[01])\./.test(h) || /^(fc|fd|fe80)/.test(h) || !h.includes(".") && !h.includes(":");
-  if (priv && !allowPrivate) throw new SwapError(`${field} must be a public host (got ${h})`);
+  if (isPrivateHost(h) && !allowPrivate) throw new SwapError(`${field} must be a public host (got ${h})`);
   return u.toString();
+}
+
+/** Hosts the service must never call (loopback, private ranges, link-local, single-label intranet names). */
+export function isPrivateHost(host) {
+  const h = String(host).toLowerCase().replace(/^\[|\]$/g, "");
+  return h === "localhost" || h.endsWith(".localhost") || h.endsWith(".local") || h.endsWith(".internal") || h === "0.0.0.0" || h === "::1" ||
+    /^127\./.test(h) || /^10\./.test(h) || /^192\.168\./.test(h) || /^169\.254\./.test(h) || /^172\.(1[6-9]|2\d|3[01])\./.test(h) || /^(fc|fd|fe80)/.test(h) || !h.includes(".") && !h.includes(":");
 }
 
 /** Decimal string ("49.99") to an integer count of 10^-scale units, exact. */
@@ -127,7 +132,14 @@ export function parseInvoice(input, { allowPrivate = false, store = null } = {})
   const asked = p.asset ?? i.payout_asset ?? p.address ?? i.payout_address;
   const payout = assetOf(store && asked == null ? store.payout_asset : p.asset ?? i.payout_asset, "payout.asset");
   const address = normAddr(payout.chain, store && asked == null ? store.payout_address : p.address ?? i.payout_address, "payout.address");
-  const webhook_url = checkUrl(i.webhook_url ?? store?.webhook_url, "webhook_url", { allowPrivate });
+  // A webhook URL on a private host (a platform running on localhost in development) is dropped with a warning instead of
+  // failing the payment: the service never calls private hosts, and the store can poll the invoice status instead.
+  const warnings = [];
+  let webhook_url = checkUrl(i.webhook_url ?? store?.webhook_url, "webhook_url", { allowPrivate: true });
+  if (webhook_url && !allowPrivate && isPrivateHost(new URL(webhook_url).hostname)) {
+    warnings.push(`webhook_url (${new URL(webhook_url).host}) is not reachable from the internet, so no webhook will be sent for this invoice; poll GET /api/pay/invoice?id= for its status.`);
+    webhook_url = null;
+  }
   const webhook_secret = store ? store.webhook_secret : str(i.webhook_secret, 200, "webhook_secret");
   if (webhook_url && (!webhook_secret || webhook_secret.length < 16)) throw new SwapError("webhook_secret (16 or more characters) is required with webhook_url");
   const minutes = i.expires_in_minutes == null || i.expires_in_minutes === "" ? INVOICE_LIMITS.default_minutes : Number(i.expires_in_minutes);
@@ -138,8 +150,10 @@ export function parseInvoice(input, { allowPrivate = false, store = null } = {})
     order_id: str(i.order_id, 120, "order_id"), reference: str(i.reference, 120, "reference"),
     description: str(i.description, 300, "description"), merchant_name: str(i.merchant_name, 120, "merchant_name") ?? store?.name ?? null,
     webhook_url, webhook_secret: webhook_url ? webhook_secret : null,
-    return_url: checkUrl(i.return_url, "return_url", { allowPrivate }), cancel_url: checkUrl(i.cancel_url, "cancel_url", { allowPrivate }),
+    // Return and cancel URLs are only links for the buyer's browser, so private hosts (local development) are fine.
+    return_url: checkUrl(i.return_url, "return_url", { allowPrivate: true }), cancel_url: checkUrl(i.cancel_url, "cancel_url", { allowPrivate: true }),
     expires_in_minutes: minutes, partner: str(i.partner, 40, "partner") ?? store?.partner ?? null, store_id: store?.id ?? null,
+    warnings,
   };
 }
 

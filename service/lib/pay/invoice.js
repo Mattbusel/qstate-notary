@@ -112,7 +112,7 @@ export async function createInvoice(input, authorization) {
       ${p.store_id}, now() + ${`${p.expires_in_minutes} minutes`}::interval)
     returning *`;
   const inv = rows[0];
-  return { status: 201, body: { ...publicInvoice(inv, BASE), ...(p.currency !== "USD" ? { fx: { usd_per_unit: rate, source: "European Central Bank reference rate (frankfurter.dev)" } } : {}) } };
+  return { status: 201, body: { ...publicInvoice(inv, BASE), ...(p.currency !== "USD" ? { fx: { usd_per_unit: rate, source: "European Central Bank reference rate (frankfurter.dev)" } } : {}), ...(p.warnings.length ? { warnings: p.warnings } : {}) } };
 }
 
 // The qstate swap token id for tokenInfo (DefiLlama): native EVM coin = 0xeeee..., Solana SOL = wSOL mint.
