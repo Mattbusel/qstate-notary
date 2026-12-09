@@ -1,67 +1,101 @@
 {
- "title": "Post-Quantum Signature Verifier input",
- "type": "object",
- "schemaVersion": 1,
- "properties": {
-  "receiptUrl": {
-   "title": "Receipt URL",
-   "type": "string",
-   "editor": "textfield",
-   "description": "URL of a qstate notary receipt (for example the RECEIPT record of a Post-Quantum Notary run, or a receipt from qstate.tensorust.com).",
-   "prefill": "https://qstate.tensorust.com/samples/batch-receipt.json"
-  },
-  "receipt": {
-   "title": "Receipt (JSON)",
-   "type": "object",
-   "editor": "json",
-   "description": "Or paste the receipt JSON itself."
-  },
-  "items": {
-   "title": "Batch items to check",
-   "type": "array",
-   "editor": "json",
-   "description": "For a batch receipt: items {hash, index, audit_path} (or {hash, leafIndex, auditPath}) whose inclusion to check. Empty = check the receipt signature only.",
-   "prefill": [
-    {
-     "index": 0,
-     "hash": "f923a3fed66155896992379c854c394c58ace3241ea7ab706c21b905f9bc024d",
-     "audit_path": [
-      "54df9651bb8f810207c488896d60e519462c938618d0f8e76e1bb7a3813b4088",
-      "9a75c6b6b4d1b0c765da60fcbb615913bf482af2336ea884dd1e13e50a090c27"
-     ]
+  "title": "Post-Quantum Signature Verifier input",
+  "type": "object",
+  "schemaVersion": 1,
+  "properties": {
+    "receiptUrl": {
+      "title": "Receipt URL",
+      "type": "string",
+      "editor": "textfield",
+      "description": "URL of a qstate notary receipt (for example the RECEIPT record of a Post-Quantum Notary run, or a receipt from qstate.tensorust.com).",
+      "prefill": "https://qstate.tensorust.com/samples/batch-receipt.json"
     },
-    {
-     "index": 1,
-     "hash": "e551df0f18c375739c5877d3a48f217ccb89e0ef97a228df63d027914b40ca38",
-     "audit_path": [
-      "b27c5858c6927df297a9c3b8e44f2bb9c1aaafa5cbd893376d1db57bb108ff81",
-      "9a75c6b6b4d1b0c765da60fcbb615913bf482af2336ea884dd1e13e50a090c27"
-     ]
+    "receipt": {
+      "title": "Receipt (JSON)",
+      "type": "object",
+      "editor": "json",
+      "description": "Or paste the receipt JSON itself."
+    },
+    "items": {
+      "title": "Batch items to check",
+      "type": "array",
+      "editor": "json",
+      "description": "For a batch receipt: items {hash, index, audit_path} (or {hash, leafIndex, auditPath}) whose inclusion to check. Empty = check the receipt signature only.",
+      "prefill": [
+        {
+          "index": 0,
+          "hash": "f923a3fed66155896992379c854c394c58ace3241ea7ab706c21b905f9bc024d",
+          "audit_path": [
+            "54df9651bb8f810207c488896d60e519462c938618d0f8e76e1bb7a3813b4088",
+            "9a75c6b6b4d1b0c765da60fcbb615913bf482af2336ea884dd1e13e50a090c27"
+          ]
+        },
+        {
+          "index": 1,
+          "hash": "e551df0f18c375739c5877d3a48f217ccb89e0ef97a228df63d027914b40ca38",
+          "audit_path": [
+            "b27c5858c6927df297a9c3b8e44f2bb9c1aaafa5cbd893376d1db57bb108ff81",
+            "9a75c6b6b4d1b0c765da60fcbb615913bf482af2336ea884dd1e13e50a090c27"
+          ]
+        }
+      ]
+    },
+    "datasetId": {
+      "title": "Post-Quantum Notary output dataset",
+      "type": "string",
+      "editor": "resourcePicker",
+      "resourceType": "dataset",
+      "resourcePermissions": [
+        "READ"
+      ],
+      "description": "Verify every row of a Post-Quantum Notary run: each row's digest and Merkle proof against its receipt."
+    },
+    "runStoreId": {
+      "title": "Tensorust run: key-value store",
+      "type": "string",
+      "editor": "resourcePicker",
+      "resourceType": "keyValueStore",
+      "resourcePermissions": [
+        "READ"
+      ],
+      "sectionCaption": "Tensorust Actor runs (txp/1)",
+      "sectionDescription": "Every Tensorust Actor run writes RUN_RECEIPT: a manifest of the run (input hash, row count, RFC 9162 Merkle root over the SHA-256 of every row) signed ML-DSA-87 + SLH-DSA-SHAKE-256f. Pick the run's default key-value store and dataset to check the signature AND recompute the root from every row. https://qstate.tensorust.com/actors",
+      "description": "The run's default key-value store (it holds RUN_RECEIPT and INPUT)."
+    },
+    "runDatasetId": {
+      "title": "Tensorust run: dataset",
+      "type": "string",
+      "editor": "resourcePicker",
+      "resourceType": "dataset",
+      "resourcePermissions": [
+        "READ"
+      ],
+      "description": "The run's default dataset. Every item is hashed and the Merkle root and row count are compared with the signed manifest. Empty = the dataset named in the manifest."
+    },
+    "runReceiptUrl": {
+      "title": "RUN_RECEIPT URL",
+      "type": "string",
+      "editor": "textfield",
+      "description": "Public URL of a RUN_RECEIPT record (for data someone handed you). Add the items URL to recompute the Merkle root from the data itself."
+    },
+    "runItemsUrl": {
+      "title": "Dataset items URL",
+      "type": "string",
+      "editor": "textfield",
+      "description": "Public URL returning the run's dataset items as a JSON array, e.g. https://api.apify.com/v2/datasets/<id>/items?format=json"
+    },
+    "signatures": {
+      "title": "qstate signatures",
+      "type": "array",
+      "editor": "json",
+      "description": "Any qstate signatures to verify: [{publicKey, message, messageEncoding (utf8|hex|base64), context, signature}]. Keys and signatures in hex or base64. All 51 qstate suites are supported."
+    },
+    "trustedSigner": {
+      "title": "Trusted signer (hex)",
+      "type": "string",
+      "editor": "textfield",
+      "description": "Public key of the signer to check receipts against, as hex. Empty = the Tensorust qstate notary (fingerprint df61d8eb...806a)."
     }
-   ]
   },
-  "datasetId": {
-   "title": "Post-Quantum Notary output dataset",
-   "type": "string",
-   "editor": "resourcePicker",
-   "resourceType": "dataset",
-   "resourcePermissions": [
-    "READ"
-   ],
-   "description": "Verify every row of a Post-Quantum Notary run: each row's digest and Merkle proof against its receipt."
-  },
-  "signatures": {
-   "title": "qstate signatures",
-   "type": "array",
-   "editor": "json",
-   "description": "Any qstate signatures to verify: [{publicKey, message, messageEncoding (utf8|hex|base64), context, signature}]. Keys and signatures in hex or base64. All 51 qstate suites are supported."
-  },
-  "publicKey": {
-   "title": "Trusted public key (hex)",
-   "type": "string",
-   "editor": "textfield",
-   "description": "Key to check receipts against. Empty = the Tensorust qstate notary key (fingerprint df61d8eb...806a)."
-  }
- },
- "required": []
+  "required": []
 }

@@ -25,3 +25,4 @@ Also: qstate swap, non-custodial swap quotes and unsigned transactions for agent
 - [OpenAPI](https://qstate.tensorust.com/openapi.json)
 - [Source](https://github.com/Mattbusel/qstate-notary)
 - [qstate crate](https://crates.io/crates/qstate)
+- [Tensorust Actor Protocol (txp/1)](https://qstate.tensorust.com/actors): Apify Actors whose every run carries entity ids, field-level changes since the last run, an AI-agent brief and a post-quantum signed Merkle receipt of every row; verify with POST /api/verify {"run": ..., "items": [...]}.

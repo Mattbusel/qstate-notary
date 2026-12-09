@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tensorust Actor Protocol (txp/1): Apify Actors that remember, connect, brief and prove</title>
+<meta name="description" content="Every run of a Tensorust Apify Actor carries stable entity ids, field-level changes since the last run, an AI-agent brief and a post-quantum signed Merkle receipt of every row. Spec, public key and free verification.">
+<style>
+  :root { --fg:#16181d; --muted:#5b6170; --line:#e3e5ea; --bg:#fff; --code:#f5f6f8; --accent:#1f4fd1; }
+  @media (prefers-color-scheme: dark) { :root { --fg:#e8eaee; --muted:#9aa1ae; --line:#2a2e36; --bg:#111318; --code:#1a1d24; --accent:#7ea2ff; } }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  main { max-width:860px; margin:0 auto; padding:40px 20px 80px; }
+  h1 { font-size:30px; line-height:1.2; margin:0 0 8px; }
+  h2 { font-size:20px; margin:40px 0 10px; padding-top:8px; border-top:1px solid var(--line); }
+  h3 { font-size:16px; margin:22px 0 6px; }
+  .lede { color:var(--muted); font-size:17px; margin:0 0 20px; }
+  code, pre { font:13px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace; background:var(--code); border-radius:6px; }
+  code { padding:1px 5px; }
+  pre { padding:12px 14px; overflow-x:auto; border:1px solid var(--line); }
+  table { border-collapse:collapse; width:100%; font-size:15px; }
+  th, td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { color:var(--muted); font-weight:600; }
+  a { color:var(--accent); }
+  .note { border-left:3px solid var(--line); padding:4px 12px; color:var(--muted); }
+  .fp { word-break:break-all; }
+</style>
+</head>
+<body>
+<main>
+<h1>Tensorust Actor Protocol (txp/1)</h1>
+<p class="lede">A scraper run today hands you a pile of rows and forgets it ever ran. You can't tell what changed since yesterday, you can't join its rows with anything else, your AI agent has to read all of it, and nobody can prove what it returned. Every run of a Tensorust Apify Actor does four things on top of its own data, free.</p>
+
+<table>
+<tr><th>The run…</th><th>How</th></tr>
+<tr><td><strong>remembers</strong></td><td>Every row carries <code>tx.id</code>, a stable entity id, and <code>tx.change</code>: <code>new</code>, <code>changed</code> or <code>unchanged</code> since the last run with the same memory. <code>tx.changedFields</code> lists exactly what changed, old value to new: a salary raised, a score updated, a price cut, a review edited. The memory lives in the user's own Apify key-value store.</td></tr>
+<tr><td><strong>connects</strong></td><td>Ids are shared by every Tensorust Actor and <code>tx.links</code> points at related entities, so a LinkedIn job, its company's website domain, the contacts on that website and the company's store join on one key without any matching work.</td></tr>
+<tr><td><strong>briefs AI agents</strong></td><td><code>AGENT_BRIEF</code>: the run's change set in a few hundred tokens (counts, the fields that changed most, highlights). An agent calling the Actor over MCP or the API reads that instead of the whole dataset.</td></tr>
+<tr><td><strong>proves its output</strong></td><td><code>RUN_RECEIPT</code>: a manifest of the run (Actor, build, run id, input hash, row count, an RFC 9162 Merkle root over every row, change counts) signed with <strong>ML-DSA-87</strong> (FIPS 204) <strong>and</strong> <strong>SLH-DSA-SHAKE-256f</strong> (FIPS 205) by the Tensorust qstate notary, and anchored to Bitcoin through OpenTimestamps. Edit, add or remove one row and the run no longer verifies. Post-quantum, so the proof outlives RSA and elliptic-curve signatures; anchored, so not even Tensorust can backdate or replace it.</td></tr>
+</table>
+
+<h2 id="actors">Actors that speak txp/1</h2>
+<p id="actor-list">Live: <a href="https://apify.com/tensorust/linkedin-jobs-scraper">LinkedIn Jobs Scraper</a>, <a href="https://apify.com/tensorust/ats-job-boards">ATS Jobs Scraper</a>, <a href="https://apify.com/tensorust/website-contact-extractor">Website Contact Extractor</a>, <a href="https://apify.com/tensorust/app-store-google-play-reviews">App Store &amp; Google Play Reviews</a>, <a href="https://apify.com/tensorust/bulk-file-downloader">Bulk File Downloader</a>, <a href="https://apify.com/tensorust/website-to-markdown">Website to Markdown</a>, <a href="https://apify.com/tensorust/flashscore-scraper">Flashscore Scraper</a>, <a href="https://apify.com/tensorust/tiktok-profile-video-stats">TikTok Profile &amp; Video Stats</a>, <a href="https://apify.com/tensorust/shopify-products-scraper">Shopify Products Scraper</a>, <a href="https://apify.com/tensorust/telegram-channel-scraper">Telegram Channel Scraper</a>. Query them all as one graph from an AI agent: <a href="https://apify.com/tensorust/entity-graph-mcp">Entity Graph MCP Server</a>. Check any run: <a href="https://apify.com/tensorust/post-quantum-signature-verifier">Post-Quantum Signature Verifier</a>.</p>
+
+<h2 id="row">What a row carries</h2>
+<pre>"tx": {
+  "id": "job:linkedin:4489440668",
+  "links": ["company:linkedin:venchrpartners", "jobfp:4251025c121a5947"],
+  "change": "changed",
+  "changedFields": [{"field": "salaryMax", "from": 150000, "to": 165000}, {"field": "descriptionText"}],
+  "firstSeenAt": "2026-12-09T04:58:38.342Z",
+  "previousSeenAt": "2026-12-10T04:58:12.101Z",
+  "timesSeen": 3,
+  "history": [{"at": "2026-12-10T04:58:12Z", "changes": [{"field": "salaryMax", "from": 150000, "to": 165000}]}],
+  "trends": [{"field": "salaryMax", "moves": 1, "direction": "up", "from": 150000, "to": 165000, "changePct": 10}],
+  "changesPerDay": 0.333,
+  "chanceOfChangeIn24h": 0.28,
+  "expectedNextChangeAt": "2026-12-13T04:58:12Z"
+}</pre>
+<p>Each entity keeps its last 20 changes. <code>trends</code> sums up numeric fields over that history; <code>changesPerDay</code>, <code>chanceOfChangeIn24h</code> and <code>expectedNextChangeAt</code> estimate how often it moves (after 3 sightings over at least an hour), so a monitor knows what to re-check first. <code>AGENT_BRIEF</code> lists the run's <code>biggestMoves</code> and <code>mostVolatile</code> entities.</p>
+<p>Fields up to 64 characters are remembered by value (so you get old and new); longer fields and objects by a short hash (so you learn that they changed). Timestamps, ranks and other fields that move on every run by design are not counted as changes. Turning memory off (<code>memory: false</code>) keeps the ids and sets <code>change</code> to null.</p>
+
+<h3>Entity ids</h3>
+<table>
+<tr><th>Kind</th><th>Form</th><th>Example</th></tr>
+<tr><td>Organization</td><td><code>org:&lt;registrable domain&gt;</code> from any company website, never from a platform host</td><td><code>org:stripe.com</code>, <code>org:bbc.co.uk</code></td></tr>
+<tr><td>Job</td><td><code>job:&lt;source&gt;:&lt;id&gt;</code>, plus <code>jobfp:&lt;fingerprint&gt;</code> shared across job boards</td><td><code>job:linkedin:4489440668</code></td></tr>
+<tr><td>Company page</td><td><code>company:linkedin:&lt;slug&gt;</code></td><td><code>company:linkedin:stripe</code></td></tr>
+<tr><td>Creator, channel, profile</td><td><code>creator:&lt;platform&gt;:&lt;handle&gt;</code>, <code>channel:telegram:&lt;name&gt;</code>, <code>profile:&lt;platform&gt;:&lt;handle&gt;</code></td><td><code>creator:tiktok:nasa</code></td></tr>
+<tr><td>Match, team, competition</td><td><code>match:flashscore:&lt;id&gt;</code>, <code>team:…</code>, <code>competition:…</code></td><td><code>match:flashscore:zsIUF5yo</code></td></tr>
+<tr><td>Product, review, app</td><td><code>product:&lt;store domain&gt;:&lt;id&gt;</code>, <code>review:&lt;store&gt;:&lt;id&gt;</code>, <code>app:&lt;store&gt;:&lt;id&gt;</code></td><td><code>app:ios:284882215</code></td></tr>
+<tr><td>Page, file, email</td><td><code>page:&lt;url&gt;</code>, <code>url:&lt;url&gt;</code>, <code>file:sha256:&lt;hex&gt;</code>, <code>email:&lt;address&gt;</code></td><td><code>file:sha256:9f86…</code></td></tr>
+</table>
+
+<h2 id="receipt">The run receipt</h2>
+<ol>
+<li>Each dataset row is serialized as canonical JSON (keys sorted by UTF-16 code units, JavaScript number and string forms, as in RFC 8785) and hashed with SHA-256.</li>
+<li>The digests are sorted ascending (row order never matters) and form an RFC 9162 Merkle tree: leaf <code>SHA-256(0x00 ‖ digest)</code>, node <code>SHA-256(0x01 ‖ left ‖ right)</code>.</li>
+<li>The manifest holds <code>format</code> (<code>tensorust-run/v1</code>), <code>actor</code>, <code>build</code>, <code>runId</code>, <code>datasetId</code>, <code>startedAt</code>, <code>finishedAt</code>, <code>input.sha256</code> (canonical JSON of the run's INPUT record), <code>dataset.rows</code> and <code>dataset.root</code>, <code>changes</code> and the Actor's own run summary.</li>
+<li>The SHA-256 of the manifest's canonical JSON is signed as a <code>type=run</code> qstate notary receipt: both signatures over the notary's UTC time, a random nonce and the context <code>tensorust-run/v1 &lt;actor&gt; run=&lt;runId&gt;</code>. Only Tensorust's own Actors can obtain <code>type=run</code> receipts; the paid notary issues <code>single</code> and <code>batch</code> receipts only, so the two can't be confused.</li>
+</ol>
+<p class="note">What it proves: this exact set of rows, with this input, is what the named Tensorust Actor build returned in that run, at that time, and nothing was edited, added or removed since. What it doesn't: that the source website's own data is true.</p>
+
+<h2 id="anchor">Anchored to Bitcoin</h2>
+<p>A signature proves who signed; it can't stop the signer from signing something else later with an earlier date. So each run receipt's signed message is also timestamped on four independent <a href="https://opentimestamps.org">OpenTimestamps</a> calendars (opentimestamps.org alice and bob, Eternity Wall, Catallaxy), which commit it to the Bitcoin blockchain within hours. <code>receipt.anchor.ots</code> is a standard detached <code>.ots</code> proof over the UTF-8 bytes of <code>receipt.message</code>. Once it is in a block, nobody, Tensorust included, can issue a receipt for that run dated earlier or swap in a different manifest without it showing.</p>
+<pre># receipt = RUN_RECEIPT.receipt
+printf '%s' "$(jq -r .receipt.message RUN_RECEIPT.json)" &gt; message.txt
+jq -r .receipt.anchor.ots RUN_RECEIPT.json | base64 -d &gt; message.txt.ots
+ots upgrade message.txt.ots     # a few hours after the run: fetches the Bitcoin attestation
+ots verify message.txt.ots      # checks it against Bitcoin block headers</pre>
+<p><code>/api/verify</code> and <code>verifyRun</code> also check that the proof commits to the receipt (<code>anchor_commits_to_receipt</code>).</p>
+
+<h2 id="verify">Verify a run</h2>
+<h3>Free API</h3>
+<pre>curl -s https://qstate.tensorust.com/api/verify -H 'content-type: application/json' \
+  -d '{"run": &lt;the RUN_RECEIPT record&gt;, "items": [&lt;every dataset item&gt;], "input": &lt;the INPUT record, optional&gt;}'
+→ {"valid": true, "checks": {"signature": {"ml_dsa": true, "slh_dsa": true}, "receipt_type_run": true,
+   "manifest_hash": true, "receipt_valid": true, "dataset_rows": true, "dataset_root": true, "input_hash": true}, ...}</pre>
+<h3>On Apify</h3>
+<p>Run <a href="https://apify.com/tensorust/post-quantum-signature-verifier">Post-Quantum Signature Verifier</a> and pick the run's key-value store and dataset, or give public URLs of a <code>RUN_RECEIPT</code> and its items (for data someone handed you). One verdict row per run, with <code>datasetRootMatches</code>, <code>rowCountMatches</code> and <code>inputMatches</code>.</p>
+<h3>Offline</h3>
+<p><code>verifyRun(record, publicKey, {items, input})</code> in <a href="https://github.com/Mattbusel/qstate-notary/blob/main/core/notary.mjs">core/notary.mjs</a> (Node, qstate compiled to WebAssembly), with the public key below. No network needed.</p>
+
+<h2 id="key">Notary key</h2>
+<p>Suite <code>mldsa87+slh-shake-256f</code>. Fingerprint:</p>
+<p class="fp"><code>df61d8eb9f99059c5b256b1abe624cabe599bae391961653e6ef1fd422fe806a</code></p>
+<p>Full public key: <a href="/api/key">/api/key</a>. Signatures are made with <a href="https://github.com/Mattbusel/qstate">qstate</a> (<a href="https://crates.io/crates/qstate">crates.io</a>, MIT). Operated by Tensorust LLC.</p>
+</main>
+</body>
+</html>

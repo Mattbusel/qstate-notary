@@ -268,7 +268,7 @@ export function verifyReceipt(receipt, publicKey, item) {
     } catch (e) {
       res.inclusion = false; res.valid = false; res.error = `item: ${e.message}`;
     }
-  } else if (item && f.type === "single") {
+  } else if (item && (f.type === "single" || f.type === "run")) {
     res.hash_matches = String(item.hash ?? "").toLowerCase().replace(/^0x/, "") === f.hash;
     res.valid = res.valid && res.hash_matches;
   }
@@ -306,3 +306,125 @@ export function canonicalJson(v) {
 }
 
 export const sha256Hex = (bytes) => sha256(bytes).toString("hex");
+
+// ------------------------------------------------------------------ Tensorust Actor run receipts
+// A Tensorust Apify Actor ends each run by hashing every dataset row (sha256 of its canonical JSON), building an
+// RFC 9162 Merkle tree over those digests sorted ascending (row order never matters), and writing a run manifest
+// (Actor, build, run, input hash, row count, Merkle root, the run's own counts of new / repeat / free rows). The
+// SHA-256 of the manifest's canonical JSON is signed here as a type=run receipt. Only Tensorust's Actors can request
+// type=run receipts (authenticated endpoint); the paid notary issues single/batch only, so the two never collide.
+
+export const RUN_FORMAT = "tensorust-run/v1";
+export const RUN_RECORD_KEY = "RUN_RECEIPT";
+
+export function notarizeRun(key, { hash, context }, base) {
+  const h = checkHash(hash, "sha256");
+  const ctx = checkContext(context);
+  if (!ctx.startsWith(`${RUN_FORMAT} `)) throw new InputError(`context must start with "${RUN_FORMAT} "`);
+  const fields = { type: "run", hash_alg: "sha256", hash: h, context: ctx, ...stamp(), key: key.fingerprint };
+  return receiptEnvelope(key, fields, signFields(key, fields), base);
+}
+
+// ------------------------------------------------------------------ Bitcoin anchoring (OpenTimestamps)
+// Each run receipt's signed message is timestamped on public OpenTimestamps calendars, which commit it to the Bitcoin
+// blockchain within hours. After that, nobody (Tensorust included) can produce a receipt for this run dated earlier,
+// or quietly re-sign a different manifest for it. The proof is a standard detached .ots file over the UTF-8 bytes of
+// receipt.message: save the message to a file, then `ots upgrade` and `ots verify` with the OpenTimestamps client.
+
+export const OTS_CALENDARS = [
+  "https://a.pool.opentimestamps.org",
+  "https://b.pool.opentimestamps.org",
+  "https://a.pool.eternitywall.com",
+  "https://ots.btc.catallaxy.com",
+];
+const OTS_MAGIC = Buffer.from("004f70656e54696d657374616d7073000050726f6f6600bf89e2e884e89294", "hex");
+
+/** Submit sha256(message) to the calendars; returns an anchor object with a detached .ots proof (pending). */
+export async function otsAnchor(message, { timeoutMs = 5000, calendars = OTS_CALENDARS } = {}) {
+  const digest = sha256(Buffer.from(String(message), "utf8"));
+  const results = await Promise.all(calendars.map(async (url) => {
+    try {
+      const r = await fetch(`${url}/digest`, { method: "POST", body: digest, headers: { Accept: "application/vnd.opentimestamps.v1", "User-Agent": "tensorust-qstate-notary" }, signal: AbortSignal.timeout(timeoutMs) });
+      if (!r.ok) return null;
+      const b = Buffer.from(await r.arrayBuffer());
+      return b.length > 0 && b.length < 10_000 ? { url, b } : null;
+    } catch { return null; }
+  }));
+  const ok = results.filter(Boolean);
+  const base = { method: "opentimestamps", of: "sha256 of the UTF-8 bytes of receipt.message", digest: hex(digest) };
+  if (!ok.length) return { ...base, status: "unavailable", calendars: [] };
+  // Detached timestamp file: magic, major version 1, file hash op sha256 (0x08), the digest, then the timestamp
+  // with one branch per calendar (0xff before every branch but the last).
+  const parts = [OTS_MAGIC, Buffer.from([0x01, 0x08]), digest];
+  ok.forEach((x, i) => { if (i < ok.length - 1) parts.push(Buffer.from([0xff])); parts.push(x.b); });
+  return {
+    ...base,
+    status: "pending",
+    calendars: ok.map((x) => x.url),
+    ots: Buffer.concat(parts).toString("base64"),
+    howToVerify: "Save receipt.message to message.txt (UTF-8, no trailing newline) and the base64-decoded ots to message.txt.ots; run `ots upgrade message.txt.ots` (after a few hours the calendars return the Bitcoin attestation) then `ots verify message.txt.ots`.",
+  };
+}
+
+/** Structural check of an anchor: the .ots file commits to sha256(receipt.message). Full Bitcoin check: `ots verify`. */
+export function checkAnchor(receipt) {
+  const a = receipt?.anchor;
+  if (!a || !a.ots) return null;
+  try {
+    const f = Buffer.from(a.ots, "base64");
+    const want = sha256(Buffer.from(String(receipt.message), "utf8"));
+    return f.subarray(0, OTS_MAGIC.length).equals(OTS_MAGIC) && f[OTS_MAGIC.length] === 0x01 && f[OTS_MAGIC.length + 1] === 0x08
+      && f.subarray(OTS_MAGIC.length + 2, OTS_MAGIC.length + 34).equals(want);
+  } catch { return false; }
+}
+
+/** Leaf digests of a dataset: sha256(canonical JSON of each item), sorted ascending. */
+export function datasetLeaves(items) {
+  return items.map((it) => sha256(Buffer.from(canonicalJson(it), "utf8"))).sort(Buffer.compare);
+}
+export const datasetRoot = (items) => hex(merkleRoot(datasetLeaves(items)));
+export const manifestHash = (manifest) => sha256Hex(Buffer.from(canonicalJson(manifest), "utf8"));
+
+/** Audit path of one dataset item (sorted-leaf index), for showing that a single row belongs to a signed run. */
+export function datasetInclusion(items, item) {
+  const leaves = datasetLeaves(items);
+  const d = sha256(Buffer.from(canonicalJson(item), "utf8"));
+  const index = leaves.findIndex((l) => l.equals(d));
+  if (index < 0) return null;
+  return { hash: hex(d), index, size: leaves.length, audit_path: auditPath(index, leaves).map(hex) };
+}
+
+/**
+ * Check a Tensorust Actor run end to end. record: the run's RUN_RECEIPT record ({manifest, receipt}).
+ * items (optional): every item of the run's dataset. input (optional): the run's INPUT record.
+ */
+export function verifyRun(record, publicKey, { items, input } = {}) {
+  const out = { valid: false, checks: {} };
+  if (!record || typeof record !== "object" || !record.manifest || !record.receipt) {
+    return { ...out, error: `not a ${RUN_RECORD_KEY} record: needs manifest and receipt` };
+  }
+  const m = record.manifest;
+  const mh = manifestHash(m);
+  const r = verifyReceipt(record.receipt, publicKey, { hash: mh });
+  out.checks.signature = r.signature;
+  out.checks.receipt_type_run = r.signed?.type === "run";
+  out.checks.manifest_hash = r.hash_matches === true;
+  out.checks.receipt_valid = r.valid === true;
+  if (items) {
+    const root = datasetRoot(items);
+    out.checks.dataset_rows = items.length === Number(m.dataset?.rows);
+    out.checks.dataset_root = root === m.dataset?.root;
+    if (!out.checks.dataset_root) out.dataset_root_computed = root;
+  }
+  if (input !== undefined && m.input?.sha256) {
+    out.checks.input_hash = sha256Hex(Buffer.from(canonicalJson(input ?? {}), "utf8")) === m.input.sha256;
+  }
+  const anchored = checkAnchor(record.receipt);
+  if (anchored !== null) out.checks.anchor_commits_to_receipt = anchored;
+  out.valid = Object.values(out.checks).every((v) => v === true || (typeof v === "object" && v.ml_dsa && v.slh_dsa));
+  if (record.receipt.anchor) out.anchor = { method: record.receipt.anchor.method, status: record.receipt.anchor.status, calendars: record.receipt.anchor.calendars, digest: record.receipt.anchor.digest };
+  out.signed = r.signed ?? null;
+  out.manifest = m;
+  if (r.error) out.error = r.error;
+  return out;
+}

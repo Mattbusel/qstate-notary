@@ -7,9 +7,14 @@ import * as n from "../lib/notary.mjs";
 export async function POST(req) {
   const b = await readBody(req);
   if (b.error) return json({ error: b.error }, 400);
-  if (b.empty) return json({ error: "Send {receipt} (from /api/notarize or /api/notarize/batch, optionally with item {hash, index, audit_path}) or {public_key, message, context, signature}.", docs: `${BASE}/` }, 400);
+  if (b.empty) return json({ error: "Send {receipt} (from /api/notarize or /api/notarize/batch, optionally with item {hash, index, audit_path}), {run} (a Tensorust Actor RUN_RECEIPT record, optionally with items and input) or {public_key, message, context, signature}.", docs: `${BASE}/` }, 400);
   const body = b.body;
   try {
+    if (body.run) {
+      // A Tensorust Actor RUN_RECEIPT record, optionally with the run's dataset items and INPUT record.
+      const r = n.verifyRun(body.run, key().public_key, { items: Array.isArray(body.items) ? body.items : undefined, input: body.input });
+      return json({ ...r, checked_against: `notary key ${key().fingerprint}` });
+    }
     if (body.receipt) {
       const pk = body.public_key ? Buffer.from(String(body.public_key).replace(/^0x/, ""), "hex") : key().public_key;
       const r = n.verifyReceipt(body.receipt, pk, body.item ?? (body.hash ? { hash: body.hash } : undefined));

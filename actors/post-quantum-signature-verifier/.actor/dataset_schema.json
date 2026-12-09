@@ -119,6 +119,74 @@
      "boolean",
      "null"
     ]
+   },
+   "datasetRootMatches": {
+    "type": [
+     "boolean",
+     "null"
+    ]
+   },
+   "rows": {
+    "type": [
+     "integer",
+     "null"
+    ]
+   },
+   "rowsInManifest": {
+    "type": [
+     "integer",
+     "null"
+    ]
+   },
+   "rowCountMatches": {
+    "type": [
+     "boolean",
+     "null"
+    ]
+   },
+   "inputMatches": {
+    "type": [
+     "boolean",
+     "null"
+    ]
+   },
+   "actor": {
+    "type": [
+     "string",
+     "null"
+    ]
+   },
+   "build": {
+    "type": [
+     "string",
+     "null"
+    ]
+   },
+   "runId": {
+    "type": [
+     "string",
+     "null"
+    ]
+   },
+   "changes": {
+    "type": [
+     "object",
+     "null"
+    ]
+   },
+   "anchorCommitsToReceipt": {
+    "type": [
+     "boolean",
+     "null"
+    ],
+    "description": "The receipt's OpenTimestamps proof commits to its signed message (full Bitcoin check: `ots verify`)."
+   },
+   "anchor": {
+    "type": [
+     "object",
+     "null"
+    ],
+    "description": "Bitcoin anchor of the receipt: method, status, calendars, digest."
    }
   },
   "additionalProperties": true
